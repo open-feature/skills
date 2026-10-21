@@ -1,0 +1,42 @@
+{
+  "skill_name": "openfeature-js",
+  "evals": [
+    {
+      "id": 1,
+      "name": "missing-await-server",
+      "prompt": "In our Express app, `if (client.getBooleanValue('beta', false)) { ... }` is always true, even with the flag off. Why?",
+      "expected_output": "Spots the un-awaited promise from the server SDK.",
+      "files": [],
+      "expectations": [
+        "Identifies that server SDK evaluation returns a promise and the missing await makes the condition truthy.",
+        "Does not suggest switching to the web SDK on the server."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "express-transaction-context",
+      "prompt": "Set up OpenFeature in an Express service so every flag evaluation in a request automatically includes the authenticated user.",
+      "expected_output": "Registers the AsyncLocalStorage propagator and sets transaction context in middleware.",
+      "files": [],
+      "expectations": [
+        "Registers AsyncLocalStorageTransactionContextPropagator before using setTransactionContext.",
+        "Sets transaction context in middleware, wrapping next() in the callback.",
+        "Includes targetingKey in the transaction context set by the middleware.",
+        "Uses setProviderAndWait or a READY handler.",
+        "Uses a placeholder or in-memory provider, or defers to a provider skill, for provider construction."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "react-component-test",
+      "prompt": "Write a test for a React component that renders a new banner when the `new-banner` flag is true.",
+      "expected_output": "Uses OpenFeatureTestProvider with flagValueMap and tests both states.",
+      "files": [],
+      "expectations": [
+        "Wraps the component in OpenFeatureTestProvider with a flagValueMap.",
+        "Imports from @openfeature/react-sdk only.",
+        "Tests both flag states."
+      ]
+    }
+  ]
+}

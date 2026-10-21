@@ -1,2 +1,67 @@
-# skills
-AI Agent Skills for OpenFeature
+# OpenFeature Agent Skills
+
+AI coding agents write plausible OpenFeature code that fails in quiet ways: evaluating before the
+provider is ready, passing per-call context to a client SDK, storing per-evaluation state on a
+shared hook. These [Agent Skills](https://agentskills.io/specification) give agents the
+specification-level facts and project-recommended practices they tend to miss, in a form that
+costs few tokens.
+
+The skills are vendor-neutral. They cover OpenFeature API usage in application code and hand off
+to provider skills for anything provider-specific. Managing flags in a flag management system and
+authoring providers are out of scope.
+
+## Installation
+
+### skills.sh
+
+```bash
+npx skills add https://github.com/open-feature/skills
+```
+
+### Claude Code
+
+```bash
+/plugin marketplace add open-feature/skills
+```
+
+Then install `openfeature` and the SDK skill for the language in use.
+
+## Available skills
+
+| Skill | Description |
+|---|---|
+| [`openfeature`](skills/openfeature/SKILL.md) | Core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing. |
+| [`openfeature-js`](skills/openfeature-js/SKILL.md) | JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK. |
+| [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
+
+## Design
+
+The core skill holds concepts once. Its `SKILL.md` lists the behavior agents most often get
+wrong and routes to one reference per topic, so an agent loads only what the task needs. SDK
+skills hold language mechanics and known pitfalls, and refer to the core skill by name for
+concepts. Both point at upstream sources (the specification and SDK READMEs) for syntax and
+versions, since copied API surface goes stale.
+
+Provider maintainers can build on these skills without restating them. [`docs/provider-skills.md`](docs/provider-skills.md)
+describes the division of responsibility.
+
+## Repository structure
+
+```
+skills/
+  openfeature/           core concepts, references/, evals/
+  openfeature-js/        JavaScript and TypeScript SDKs
+  openfeature-go/        Go SDK
+docs/provider-skills.md    guide for provider skill authors
+bin/                     validation scripts run locally and in CI
+.claude-plugin/          Claude Code marketplace manifest
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). New SDK skills are welcome; open an issue first to agree
+on scope.
+
+## License
+
+[Apache-2.0](LICENSE)

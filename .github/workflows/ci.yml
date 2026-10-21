@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  skill-validation:
+    name: Skills conform to the spec and are registered
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: bin/skills-ref.requirement
+
+      - name: Install Agent Skills reference validator
+        run: uv tool install "$(cat bin/skills-ref.requirement)"
+
+      - name: Validate skills
+        run: ./bin/validate-skill.sh
+
+      - name: Check skill registration
+        run: ./bin/check-skill-inventory.py
+
+  link-check:
+    name: Links resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --root-dir "${{ github.workspace }}" --exclude-path LICENSE '**/*.md'
+          fail: true

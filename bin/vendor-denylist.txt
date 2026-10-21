@@ -1,0 +1,23 @@
+# Vendor and product names that must not appear under skills/.
+# Matched case-insensitively as fixed strings. Omit names that collide with
+# ordinary words or spec terms (for example the SPLIT reason).
+LaunchDarkly
+Flagsmith
+Unleash
+ConfigCat
+GrowthBook
+Statsig
+Optimizely
+DevCycle
+Flipt
+PostHog
+Hypertune
+Eppo
+Kameleoon
+Tggl
+AppConfig
+CloudBees
+Dynatrace
+Datadog
+GO Feature Flag
+flagd

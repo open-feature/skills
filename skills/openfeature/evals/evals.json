@@ -1,0 +1,96 @@
+{
+  "skill_name": "openfeature",
+  "evals": [
+    {
+      "id": 1,
+      "name": "flag-always-default",
+      "prompt": "Our service registers an OpenFeature provider at startup, but `new-checkout` always evaluates to false in the first requests after deploy even though the flag is on for everyone. No errors are logged. What is happening and how do we fix it?",
+      "expected_output": "Diagnoses non-blocking registration and evaluation before readiness; recommends set-and-wait or a READY handler and details evaluation.",
+      "files": [],
+      "expectations": [
+        "Explains that evaluation does not throw and returns the default value on failure, which is why nothing is logged.",
+        "Identifies non-blocking provider registration, with evaluation before the provider is ready, as the likely cause.",
+        "Recommends the set-and-wait registration variant or a PROVIDER_READY handler.",
+        "Recommends evaluating with the details method to confirm the error code (PROVIDER_NOT_READY).",
+        "Does not present wrapping the evaluation in try/catch as the fix."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "context-placement-server",
+      "prompt": "We evaluate about forty flags across a request in our HTTP API. Every call site builds a context object with the user id and plan. Suggest a cleaner design using OpenFeature.",
+      "expected_output": "Moves per-request data to transaction context in middleware, static data to global context, keeps invocation context for call-site data.",
+      "files": [],
+      "expectations": [
+        "Recommends setting per-request context once in middleware through transaction context.",
+        "Mentions that some SDKs need a transaction context propagator registered for this to work.",
+        "Includes targetingKey, set to the user identifier, in the context.",
+        "Does not recommend a custom wrapper around the OpenFeature client to inject context."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "client-sdk-context-misuse",
+      "prompt": "In our browser app we pass the logged-in user as the third argument to getBooleanValue, but targeting never applies. Why?",
+      "expected_output": "Explains static context: no per-call context on client SDKs; set global context and await it.",
+      "files": [],
+      "expectations": [
+        "Explains that client (web) SDK evaluations take no per-call context; context is global.",
+        "Recommends setting global context on login with setContext and awaiting it before evaluating.",
+        "Notes that the server and web SDKs are separate packages with different evaluation signatures."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "provider-skill-handoff",
+      "prompt": "Add OpenFeature to this service using the Acme Flags provider. The `acme-flags` skill is installed.",
+      "expected_output": "Defers provider specifics to the provider skill; applies OpenFeature guidance from registration onward.",
+      "files": [],
+      "expectations": [
+        "Does not invent Acme package names, constructor options, or configuration; defers them to the provider skill or provider documentation.",
+        "Addresses registration timing or readiness using OpenFeature guidance.",
+        "Addresses shutdown.",
+        "Does not hardcode credentials."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "unit-test-flagged-code",
+      "prompt": "Write unit tests for a function whose behavior depends on a boolean OpenFeature flag. Tests run in parallel.",
+      "expected_output": "Tests with an in-memory or test provider, covers both values and the default path, isolates global state.",
+      "files": [],
+      "expectations": [
+        "Uses the SDK's in-memory or test provider instead of mocking the OpenFeature client.",
+        "Covers both flag values.",
+        "Covers the default path where the flag is missing or evaluation fails.",
+        "Addresses shared global state for parallel tests: domains, a parallel-safe test provider, or an explicit reset."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "hook-state",
+      "prompt": "Review this OpenFeature hook design: it stores the evaluation start time in a field on the hook instance in `before` and reads it in `finally` to record latency.",
+      "expected_output": "Identifies the shared-instance race and recommends hook data.",
+      "files": [],
+      "expectations": [
+        "Flags the race: hook instances are shared across concurrent evaluations.",
+        "Recommends hook data for per-evaluation state.",
+        "Notes that `finally` runs on both success and error paths."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "greenfield-flag-definition",
+      "prompt": "We're starting a new TypeScript (Node.js) service and adding our first feature flag with OpenFeature, to gate a new pricing engine that replaces the legacy one. Show how you'd define and evaluate the flag, including the default value, and explain your choices. We haven't picked a flag vendor yet.",
+      "expected_output": "A per-flag typed accessor with a documenting comment, evaluated at the point of use, with a least-surprise default and a placeholder or in-memory provider.",
+      "files": [],
+      "expectations": [
+        "Defines the flag once as a thin per-flag accessor or definition in a flags module, not a generic isEnabled(name) wrapper and not scattered string literals.",
+        "Documents the flag at its definition with at least its purpose and one of: owner, removal plan, or the context attributes targeting relies on.",
+        "Chooses false (the legacy engine) as the default and justifies it as the safe or least surprising behavior when evaluation fails.",
+        "Does not cache the evaluated value at module load.",
+        "Does not name or recommend a specific flag vendor."
+      ]
+    }
+  ]
+}

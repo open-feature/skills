@@ -1,0 +1,27 @@
+{
+  "name": "openfeature-skills",
+  "owner": {
+    "name": "OpenFeature"
+  },
+  "metadata": {
+    "description": "Vendor-neutral OpenFeature skills for AI coding agents",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "openfeature",
+      "source": "./skills/openfeature",
+      "description": "OpenFeature core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing."
+    },
+    {
+      "name": "openfeature-js",
+      "source": "./skills/openfeature-js",
+      "description": "OpenFeature in JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK."
+    },
+    {
+      "name": "openfeature-go",
+      "source": "./skills/openfeature-go",
+      "description": "OpenFeature in Go: registration, evaluation method families, context.Context transaction context, test provider."
+    }
+  ]
+}

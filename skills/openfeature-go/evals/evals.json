@@ -1,0 +1,41 @@
+{
+  "skill_name": "openfeature-go",
+  "evals": [
+    {
+      "id": 1,
+      "name": "http-middleware-context",
+      "prompt": "Add OpenFeature to this net/http service so handlers evaluate flags with the authenticated user's ID without passing an EvaluationContext at every call.",
+      "expected_output": "Uses WithTransactionContext in middleware and threads the request context.",
+      "files": [],
+      "expectations": [
+        "Uses openfeature.WithTransactionContext in middleware and passes the request context to evaluations.",
+        "Does not register a transaction context propagator, since Go uses context.Context.",
+        "Checks the error from SetProviderAndWait.",
+        "Calls openfeature.Shutdown on exit."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "parallel-table-tests",
+      "prompt": "Write table-driven Go tests with t.Parallel() for a function `func Greeting(ctx context.Context) string` that returns \"Hello, new world\" when the OpenFeature boolean flag `new-greeting` is true and \"Hello\" otherwise. It evaluates the flag with the default OpenFeature client.",
+      "expected_output": "Uses the parallel-safe TestProvider (UsingFlags, Cleanup) or per-test domains.",
+      "files": [],
+      "expectations": [
+        "Uses testing.NewTestProvider with UsingFlags, or per-test domains, to isolate flags per subtest.",
+        "Registers the provider once, outside the parallel subtests; does not call SetProvider or Shutdown inside them.",
+        "Does not mock the OpenFeature client or use the testtools mocks."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "value-error-handling",
+      "prompt": "Review: `v, err := client.BooleanValue(ctx, \"new-path\", false, evalCtx); if err != nil { v = true }`",
+      "expected_output": "Explains the returned value is already the default on error; overriding it is a bug.",
+      "files": [],
+      "expectations": [
+        "Explains that the returned value is already the default on error and that overriding it with a different fallback is a bug.",
+        "Suggests an alternative method: client.Boolean when the error is unused, BooleanValueDetails for diagnostics, or both."
+      ]
+    }
+  ]
+}
