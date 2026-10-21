@@ -40,7 +40,7 @@ Open an issue first to agree on scope. Then:
    `openfeature` skill for concepts.
 2. Add `evals/evals.json` with at least three cases drawn from mistakes observed in that language.
 3. Register the skill in `.claude-plugin/marketplace.json`, the README "Available skills" table,
-   the README repository structure, and the "SDK skills" table in `skills/openfeature/SKILL.md`.
+   and the "SDK skills" table in `skills/openfeature/SKILL.md`.
 
 The [`skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) skill
 helps with scaffolding and with running evals.

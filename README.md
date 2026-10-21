@@ -50,18 +50,6 @@ versions, since copied API surface goes stale.
 Provider maintainers can build on these skills without restating them. [`docs/provider-skills.md`](docs/provider-skills.md)
 describes the division of responsibility.
 
-## Repository structure
-
-```
-skills/
-  openfeature/           core concepts, references/, evals/
-  openfeature-js/        JavaScript and TypeScript SDKs
-  openfeature-go/        Go SDK
-docs/provider-skills.md    guide for provider skill authors
-bin/                     validation scripts run locally and in CI
-.claude-plugin/          Claude Code marketplace manifest
-```
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). New SDK skills are welcome; open an issue first to agree

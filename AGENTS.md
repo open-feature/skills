@@ -107,5 +107,5 @@ Enforced in review:
 3. For a change that can alter when a skill triggers or what an agent does, run the skill's evals
    with and without the change, on a frontier and a small model, and report results in the PR.
    See the "Evals" section above and `CONTRIBUTING.md`.
-4. Sweep for stale references: README table and tree, `marketplace.json`, cross-references in
+4. Sweep for stale references: README table, `marketplace.json`, cross-references in
    other skills, `docs/provider-skills.md`.
