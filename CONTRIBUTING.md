@@ -77,7 +77,14 @@ the answers against the expectations:
 ```bash
 ./bin/run-evals.py --model haiku --reps 3
 ./bin/run-evals.py --model sonnet --reps 3 --baseline-ref origin/main
+./bin/run-evals.py --model haiku --reps 3 --allow-docs
 ```
+
+Web access is off by default, which measures the skill content alone. `--allow-docs` lets every
+arm fetch openfeature.dev and nothing else, so the baseline is an agent that can read the docs
+and the fetch tables get exercised. The grader stays offline. Results then depend on the live
+site, so report the run date. Report a change to fetch tables or fetch instructions with an
+`--allow-docs` run.
 
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;
 hold the same conditions across arms.

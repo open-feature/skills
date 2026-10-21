@@ -4,14 +4,16 @@
 Each run is a fresh headless `claude -p` session in an empty temporary project, so the
 baseline cannot see this repository. The with-skill arm gets every skill under skills/
 copied into the project's .claude/skills/ and must trigger them on its own, which also
-tests the descriptions. Web access is disabled in both arms to keep runs comparable.
+tests the descriptions. Web access is disabled in every arm to keep runs comparable;
+--allow-docs lets every arm, but not the grader, fetch pages from openfeature.dev only.
 
 Usage:
   bin/run-evals.py --model haiku --reps 3                 # all skills, both arms
   bin/run-evals.py --skill openfeature-go --model sonnet
   bin/run-evals.py --baseline-ref origin/main             # adds a third arm from a git ref
+  bin/run-evals.py --model haiku --allow-docs             # every arm may fetch openfeature.dev
 
-Results land in local/skill-evals/<timestamp>-<model>/ (gitignored): one directory per
+Results land in local/skill-evals/<timestamp>-<model>[-docs]/ (gitignored): one directory per
 eval, arm, and repetition with answer.md, run.json, and grading.json, plus summary.md.
 """
 
@@ -26,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+DOCS_RULE = "WebFetch(domain:openfeature.dev)"
 PROMPT_SUFFIX = (
     "\n\nThere is no existing code in this directory. Answer inline, including any code. "
     "Do not create or edit files."
@@ -46,10 +49,17 @@ ASSISTANT'S ANSWER:
 """
 
 
-def claude(prompt: str, model: str, cwd: Path, tools: str | None) -> list[dict]:
+def claude(prompt: str, model: str, cwd: Path, tools: str | None,
+           allow_docs: bool = False) -> list[dict]:
+    # A disallow rule overrides any allow rule, so WebFetch leaves the deny list when docs are
+    # allowed. Headless sessions refuse tools that are not allowed, so other hosts stay blocked.
+    denied = "WebSearch,Bash,Write,Edit,NotebookEdit,Agent"
+    if allow_docs:
+        tools = f"{tools},{DOCS_RULE}" if tools else DOCS_RULE
+    else:
+        denied = "WebFetch," + denied
     cmd = ["claude", "-p", prompt, "--model", model, "--setting-sources", "project",
-           "--output-format", "stream-json", "--verbose",
-           "--disallowedTools", "WebFetch,WebSearch,Bash,Write,Edit,NotebookEdit,Agent"]
+           "--output-format", "stream-json", "--verbose", "--disallowedTools", denied]
     if tools:
         cmd += ["--allowedTools", tools]
     out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
@@ -78,7 +88,8 @@ def run_one(job: dict) -> dict:
         project = Path(tmp)
         if job["skills_source"]:
             install_skills(project, job["skills_source"])
-        events = claude(job["prompt"] + PROMPT_SUFFIX, job["model"], project, "Read,Skill,Glob,Grep")
+        events = claude(job["prompt"] + PROMPT_SUFFIX, job["model"], project, "Read,Skill,Glob,Grep",
+                        job["allow_docs"])
 
     result = next((e for e in events if e.get("type") == "result"), {})
     tool_uses = [b for e in events if e.get("type") == "assistant"
@@ -87,11 +98,12 @@ def run_one(job: dict) -> dict:
                         for b in tool_uses if b["name"] == "Skill"})
     reads = sorted({Path(b["input"].get("file_path", "")).name
                     for b in tool_uses if b["name"] == "Read"})
+    fetched = sorted({b["input"].get("url", "") for b in tool_uses if b["name"] == "WebFetch"})
     usage = result.get("usage", {})
     run = {
         "eval": job["eval_name"], "arm": job["arm"], "rep": job["rep"],
         "error": result.get("is_error", True),
-        "skills_triggered": triggered, "files_read": reads,
+        "skills_triggered": triggered, "files_read": reads, "urls_fetched": fetched,
         "tokens": sum(usage.get(k, 0) for k in
                       ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
         "output_tokens": usage.get("output_tokens", 0),
@@ -121,7 +133,8 @@ def run_one(job: dict) -> dict:
 
     (out_dir / "run.json").write_text(json.dumps(run, indent=2))
     print(f"{run['eval']:<32} {run['arm']:<14} rep{run['rep']}  "
-          f"{run['passed']}/{run['total']}  skills={','.join(triggered) or '-'}", flush=True)
+          f"{run['passed']}/{run['total']}  skills={','.join(triggered) or '-'}  fetches={len(fetched)}",
+          flush=True)
     return run
 
 
@@ -157,6 +170,8 @@ def main() -> int:
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--baseline-ref", help="git ref whose skills form a third arm")
+    ap.add_argument("--allow-docs", action="store_true",
+                    help="let every arm fetch openfeature.dev (the grader stays offline)")
     args = ap.parse_args()
 
     if shutil.which("claude") is None:
@@ -180,7 +195,7 @@ def main() -> int:
         subprocess.run(["tar", "-x", "-C", str(ref_dir)], input=archive, check=True)
         arms["main_skill"] = ref_dir
 
-    out_root = ROOT / "local" / "skill-evals" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.model}"
+    out_root = ROOT / "local" / "skill-evals" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.model}{'-docs' if args.allow_docs else ''}"
     jobs = []
     for evals_file in sorted((ROOT / "skills").glob("*/evals/evals.json")):
         data = json.loads(evals_file.read_text())
@@ -192,14 +207,15 @@ def main() -> int:
                 for rep in range(1, args.reps + 1):
                     jobs.append({"eval_name": name, "arm": arm, "rep": rep, "prompt": ev["prompt"],
                                  "expectations": ev["expectations"], "skills_source": source,
-                                 "model": args.model, "grader_model": args.grader_model,
+                                 "model": args.model, "grader_model": args.grader_model, "allow_docs": args.allow_docs,
                                  "out_dir": out_root / name / arm / f"rep{rep}"})
 
     print(f"{len(jobs)} runs -> {out_root}", flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         runs = list(pool.map(run_one, jobs))
     summarize(runs, out_root / "summary.md",
-              f"# Eval results: {args.model}, {args.reps} reps, graded by {args.grader_model}")
+              f"# Eval results: {args.model}, {args.reps} reps, graded by {args.grader_model}, "
+              f"web {'openfeature.dev only' if args.allow_docs else 'off'}, {time.strftime('%Y-%m-%d')}")
     if ref_dir:
         shutil.rmtree(ref_dir, ignore_errors=True)
     return 0
