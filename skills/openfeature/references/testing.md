@@ -10,7 +10,7 @@ asks every SDK to ship an in-memory provider: it takes a flag set at constructio
 context-based evaluation through callbacks, and emits `PROVIDER_CONFIGURATION_CHANGED` when the
 flag set is updated. Several SDKs add test helpers on top, such as a per-test provider safe for
 parallel tests (Go), a test context provider for components (React), and a JUnit extension
-(Java). Check the SDK skill or README for the current helper.
+(Java). Check the SDK skill or SDK page for the current helper.
 
 Prefer these over mocking the OpenFeature client. A mocked client skips context merging, hooks,
 type checking, and error handling, so the test stops exercising real evaluation behavior.

@@ -102,20 +102,22 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-js` | Node.js server SDK, web SDK, React SDK. |
 | `openfeature-go` | Go SDK. |
 
-For other languages, apply this skill and fetch the SDK README listed below.
+For other languages, apply this skill and fetch the SDK page listed below.
 
 ## Sources of truth
 
 Fetch when writing code against an API that is version-sensitive or unfamiliar, and read only the
-relevant section. Conceptual questions rarely need a fetch.
+relevant section. Conceptual questions rarely need a fetch. openfeature.dev serves every page
+below as Markdown and is the source of truth; its SDK pages track the latest release.
 
 | Fact | Fetch |
 |---|---|
-| Normative behavior | `https://raw.githubusercontent.com/open-feature/spec/main/specification/sections/0N-*.md` (01 evaluation, 02 providers, 03 context, 04 hooks, 05 events, 06 tracking) |
-| Reasons, error codes, event and status types | `https://raw.githubusercontent.com/open-feature/spec/main/specification/types.md` |
-| In-memory provider, multi-provider, logging hook | `https://raw.githubusercontent.com/open-feature/spec/main/specification/appendix-a-included-utilities.md` |
-| Telemetry hook guidance | `https://raw.githubusercontent.com/open-feature/spec/main/specification/appendix-d-observability.md` |
-| SDK syntax | `https://raw.githubusercontent.com/open-feature/<lang>-sdk/main/README.md` |
-| Feature support per SDK | `https://openfeature.dev/docs/reference/sdks/` |
-| Flag manifest and typed accessor generation | `https://raw.githubusercontent.com/open-feature/cli/main/README.md` |
+| Normative behavior | `https://openfeature.dev/specification/sections/<section>.md` (`flag-evaluation`, `providers`, `evaluation-context`, `hooks`, `events`, `tracking`) |
+| Reasons, error codes, event and status types | `https://openfeature.dev/specification/types.md` |
+| In-memory provider, multi-provider, logging hook | `https://openfeature.dev/specification/appendix-a.md` |
+| Telemetry hook guidance | `https://openfeature.dev/specification/appendix-d.md` |
+| SDK syntax | `https://openfeature.dev/docs/reference/sdks/<server\|client>/<lang>.md` |
+| Page index for any SDK or topic | `https://openfeature.dev/llms.txt` (never `llms-full.txt`, which is the whole site) |
+| Feature support per SDK | `https://openfeature.dev/docs/reference/sdks/sdk-compatibility.md` |
+| Flag manifest and typed accessor generation | `https://openfeature.dev/docs/reference/other-technologies/cli.md` |
 | Available providers and hooks | `https://openfeature.dev/ecosystem` |

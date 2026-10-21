@@ -48,7 +48,7 @@ a provider declare itself domain-scoped, in which case the SDK rejects a second 
 
 The multi-provider wraps several providers behind one registration and resolves each flag with a
 strategy: first match, first successful, or comparison. It fits vendor migrations and
-fallback sources. Availability and maturity vary by SDK; check the SDK README.
+fallback sources. Availability and maturity vary by SDK; check the SDK page.
 
 ## Runtime replacement
 

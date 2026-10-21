@@ -7,7 +7,7 @@ description: 'OpenFeature in JavaScript and TypeScript: Node.js server SDK (@ope
 
 Language mechanics only. Concepts and cross-SDK behavior live in the `openfeature` skill; load it
 for context levels, hook ordering, events, error codes, and testing strategy. When writing code, check the
-relevant README section below for anything not covered here; the API changes between releases.
+relevant SDK page below for anything not covered here; the API changes between releases.
 Conceptual questions rarely need a fetch.
 
 ## Package selection
@@ -68,10 +68,10 @@ Each SDK exports an in-memory provider (`InMemoryProvider`; newer releases add
 
 | Fact | Fetch |
 |---|---|
-| Server SDK syntax | `https://raw.githubusercontent.com/open-feature/js-sdk/main/packages/server/README.md` |
-| Web SDK syntax | `https://raw.githubusercontent.com/open-feature/js-sdk/main/packages/web/README.md` |
-| React SDK syntax, FAQ | `https://raw.githubusercontent.com/open-feature/js-sdk/main/packages/react/README.md` |
-| Angular, NestJS | `.../packages/angular/projects/angular-sdk/README.md`, `.../packages/nest/README.md` |
+| Server SDK syntax | `https://openfeature.dev/docs/reference/sdks/server/javascript.md` |
+| Web SDK syntax | `https://openfeature.dev/docs/reference/sdks/client/web.md` |
+| React SDK syntax, FAQ | `https://openfeature.dev/docs/reference/sdks/client/web/react.md` |
+| Angular, NestJS | `https://openfeature.dev/docs/reference/sdks/client/web/angular.md`, `https://openfeature.dev/docs/reference/sdks/server/javascript/nestjs.md` |
 | Type-safe flag keys | `https://raw.githubusercontent.com/open-feature/js-sdk/main/packages/shared/README.md` |
 | Latest versions | `npm view @openfeature/server-sdk version` (likewise `web-sdk`, `react-sdk`, `core`) |
 | Hooks (OpenTelemetry and others), community providers | `https://github.com/open-feature/js-sdk-contrib` |

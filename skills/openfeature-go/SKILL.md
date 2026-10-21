@@ -7,7 +7,7 @@ description: 'OpenFeature in Go (github.com/open-feature/go-sdk): provider regis
 
 Language mechanics only. Concepts and cross-SDK behavior live in the `openfeature` skill; load it
 for context levels, hook ordering, events, error codes, and testing strategy. When writing code, check the
-relevant README section below for anything not covered here; the API changes between releases.
+relevant SDK page below for anything not covered here; the API changes between releases.
 Conceptual questions rarely need a fetch.
 
 ## Registration and clients
@@ -65,7 +65,7 @@ or overrides the result of `BooleanValue`, recommend one of them.
 
 | Fact | Fetch |
 |---|---|
-| Syntax and features | `https://raw.githubusercontent.com/open-feature/go-sdk/main/README.md` |
+| Syntax and features | `https://openfeature.dev/docs/reference/sdks/server/go.md` |
 | API reference | `https://pkg.go.dev/github.com/open-feature/go-sdk/openfeature` |
 | Latest version | `go list -m -versions github.com/open-feature/go-sdk` |
 | Hooks (OpenTelemetry and others), community providers | `https://github.com/open-feature/go-sdk-contrib` |

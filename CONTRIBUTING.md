@@ -16,14 +16,17 @@ scope. Vendor-specific guidance belongs in a provider skill; see [`docs/provider
 ## Content standards
 
 - **Accurate.** Every behavioral claim traces to the [specification](https://github.com/open-feature/spec)
-  or an SDK README. Verify against upstream before writing and cite the section in the
-  reference's `Source:` line.
+  or the SDK docs on [openfeature.dev](https://openfeature.dev/llms.txt), falling back to the SDK
+  README where the site has no page. Verify against upstream before writing and cite the section
+  in the reference's `Source:` line.
 - **Non-obvious.** Include what a capable model gets wrong without the skill. Leave out generic
-  feature-flag advice and anything the SDK README already makes plain.
+  feature-flag advice and anything the SDK docs already make plain.
 - **Vendor-neutral.** No vendor names, no vendor links. Examples use the in-memory provider or a
   `<provider>` placeholder. `bin/vendor-denylist.txt` backs this with a check.
 - **Token-efficient.** Tables and short lists over prose. Fetch tables pointing at upstream over
-  copied API surface. `SKILL.md` stays under 200 lines and each reference under 150.
+  copied API surface. Fetch tables use the Markdown pages on openfeature.dev, and link GitHub
+  only for content the site does not publish. `SKILL.md` stays under 200 lines and each
+  reference under 150.
 - **Facts and guidance kept apart.** Guidance sits under a "Recommended practice" heading and
   reflects positions the OpenFeature project already publishes.
 
@@ -33,7 +36,8 @@ Open an issue first to agree on scope. Then:
 
 1. Create `skills/openfeature-<lang>/SKILL.md`. Follow `openfeature-go` as the template: a
    description with concrete trigger identifiers, language mechanics and pitfalls, a testing
-   section, and a sources-of-truth table. Refer to the `openfeature` skill for concepts.
+   section, and a sources-of-truth table pointing at the SDK's openfeature.dev page. Refer to the
+   `openfeature` skill for concepts.
 2. Add `evals/evals.json` with at least three cases drawn from mistakes observed in that language.
 3. Register the skill in `.claude-plugin/marketplace.json`, the README "Available skills" table,
    the README repository structure, and the "SDK skills" table in `skills/openfeature/SKILL.md`.

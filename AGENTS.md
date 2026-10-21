@@ -41,12 +41,16 @@ Automated by `bin/validate-skill.sh` and `bin/check-skill-inventory.py`:
 
 Enforced in review:
 
-- Every behavioral claim traces to the specification or an SDK README. Cite the section in the
-  reference's `Source:` line. Verify against upstream before writing; do not rely on memory.
+- Every behavioral claim traces to the specification or the SDK docs on openfeature.dev, or the
+  SDK README where the site has no page. Cite the section in the reference's `Source:` line.
+  Verify against upstream before writing; do not rely on memory.
 - Separate facts from guidance. Guidance goes under a "Recommended practice" heading and
   reflects positions the OpenFeature project already publishes.
 - Prefer a fetch table pointing at upstream over copied API surface. Inline only what is stable
   and commonly wrong.
+- Fetch tables point at the Markdown pages on openfeature.dev (`<page>.md`, indexed in
+  `https://openfeature.dev/llms.txt`). Link GitHub only for content the site does not publish,
+  such as contrib repositories.
 - Earn the tokens. A frontier model already handles the well-known cases (readiness races, the
   no-throw rule, static context, hook data). The skills add most where behavior is
   provider-defined, where the project holds a position (per-flag accessors, least-surprise
@@ -59,7 +63,7 @@ Enforced in review:
 - Guidance that trades off against another concern states the boundary. "Evaluate at the point
   of use" also needs "once per operation that must stay consistent".
 - Fetch instructions are conditional. Tell agents when a fetch pays off (writing code against a
-  version-sensitive API) so conceptual questions do not cost a README download.
+  version-sensitive API) so conceptual questions do not cost a page download.
 - The `description` is the trigger surface, and agents under-trigger. Name the imports and
   identifiers that signal relevance, include the plain-language phrasing ("feature flag"), and
   state what the skill is not for.

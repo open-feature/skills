@@ -36,7 +36,7 @@ once, in middleware or a request handler, and every evaluation in that request r
 without threading arguments through call sites. The mechanism is language-specific:
 async-local storage in Node.js, `context.Context` in Go, thread-local storage in some JVM setups.
 Some SDKs require registering a propagator first; without one the transaction setter has no
-effect. Check the SDK skill or README.
+effect. Check the SDK skill or SDK page.
 
 ## Static-context changes
 
