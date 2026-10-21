@@ -1,5 +1,10 @@
 # OpenFeature Agent Skills
 
+> [!WARNING]
+> These skills are in active development. Skill names, content, and structure may change without
+> notice, and the guidance is still being validated with evals. Try them out and
+> [open an issue](https://github.com/open-feature/skills/issues) with feedback.
+
 AI coding agents write plausible OpenFeature code that fails in quiet ways: evaluating before the
 provider is ready, passing per-call context to a client SDK, storing per-evaluation state on a
 shared hook. These [Agent Skills](https://agentskills.io/specification) give agents the
