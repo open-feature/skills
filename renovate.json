@@ -1,6 +1,26 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["github>open-feature/community-tooling"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the pinned skills-ref validator commit",
+      "managerFilePatterns": ["bin/skills-ref.requirement"],
+      "matchStrings": [
+        "git\\+(?<packageName>https://github\\.com/agentskills/agentskills\\.git)@(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "skills-ref",
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "main"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "skills-ref has no releases; git-refs exposes no timestamps, and a validator change can fail existing skills, so review weekly instead of automerging",
+      "matchDepNames": ["skills-ref"],
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "schedule": ["before 6am on monday"]
+    }
   ]
 }
