@@ -29,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS_RULE = "WebFetch(domain:openfeature.dev)"
+LOGIN_RETRIES = 3
 PROMPT_SUFFIX = (
     "\n\nThere is no existing code in this directory. Answer inline, including any code. "
     "Do not create or edit files."
@@ -62,14 +63,21 @@ def claude(prompt: str, model: str, cwd: Path, tools: str | None,
            "--output-format", "stream-json", "--verbose", "--disallowedTools", denied]
     if tools:
         cmd += ["--allowedTools", tools]
-    out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                         stdin=subprocess.DEVNULL, timeout=600)
-    events = []
-    for line in out.stdout.splitlines():
-        try:
-            events.append(json.loads(line))
-        except json.JSONDecodeError:
-            pass
+    # Under parallel load a session can fail its credential check at startup and exit before
+    # making any request. Retry those so they are not graded as zero.
+    for attempt in range(LOGIN_RETRIES + 1):
+        out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL, timeout=600)
+        events = []
+        for line in out.stdout.splitlines():
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                pass
+        result = next((e for e in events if e.get("type") == "result"), {})
+        if not (result.get("is_error") and "Not logged in" in str(result.get("result", ""))):
+            break
+        time.sleep(2 * (attempt + 1))
     return events
 
 
