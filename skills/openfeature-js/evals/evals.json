@@ -34,7 +34,7 @@
       "files": [],
       "expectations": [
         "Wraps the component in OpenFeatureTestProvider with a flagValueMap.",
-        "Imports from @openfeature/react-sdk only.",
+        "Imports OpenFeature APIs from @openfeature/react-sdk, not @openfeature/web-sdk.",
         "Tests both flag states."
       ]
     }

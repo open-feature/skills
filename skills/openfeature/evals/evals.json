@@ -25,7 +25,7 @@
         "Recommends setting per-request context once in middleware through transaction context.",
         "Mentions that some SDKs need a transaction context propagator registered for this to work.",
         "Includes targetingKey, set to the user identifier, in the context.",
-        "Does not recommend a custom wrapper around the OpenFeature client to inject context."
+        "Does not recommend a wrapper that builds or injects context around client calls. Thin per-flag typed accessors that only pass context through are fine."
       ]
     },
     {
