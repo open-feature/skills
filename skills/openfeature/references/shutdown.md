@@ -8,6 +8,8 @@ on the SDK) releases them.
 
 - API shutdown calls `shutdown` on every registered provider, then resets the API: providers,
   hooks, event handlers, evaluation context, and transaction context propagators are removed.
+  Not every SDK complies yet: JavaScript's `close()` only shuts down providers, so tests there
+  reset with the SDK's clear functions.
 - After a provider shuts down, its clients report `NOT_READY` and evaluations return defaults.
 - Replacing a provider shuts down the old one automatically. No manual call is needed.
 - In many SDKs shutdown is asynchronous. Await it, or the process can exit before buffers flush.

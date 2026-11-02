@@ -85,7 +85,8 @@ answers: do not name or recommend specific vendors, and point to the
     Handlers persist across provider changes.
 11. `track` returns nothing and is a no-op when the provider lacks tracking support.
 12. API shutdown resets all state: providers, hooks, handlers, and context. Call it at
-    application exit, and use it as the reset between tests.
+    application exit, and use it as the reset between tests. JavaScript's `close()` doesn't
+    reset yet; use its clear functions instead (see the JS skill).
 13. Test flagged code with the SDK's in-memory or test provider, never a mocked OpenFeature
     client. The API is a global singleton, so register the provider once per test run and
     isolate parallel tests with domains or the SDK's parallel-safe test provider.

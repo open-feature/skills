@@ -35,7 +35,8 @@ and one does not work with the other SDK.
   once, then in middleware call
   `OpenFeature.setTransactionContext({ targetingKey: user.id, ...attrs }, () => next())`. Put
   `targetingKey` in that object; leaving it for each call site defeats the middleware.
-- Shutdown is `await OpenFeature.close()`.
+- Shutdown is `await OpenFeature.close()`. It closes providers but, unlike the spec, does not
+  reset API state: providers, hooks, handlers, and context stay registered ([js-sdk #1374](https://github.com/open-feature/js-sdk/issues/1374)).
 
 ## Web SDK
 
@@ -70,8 +71,10 @@ Strategy and the cases worth covering are in the `openfeature` skill's testing r
   swaps the set mid-test and emits `ConfigurationChanged`.
 - Cover the default path: evaluate a key the provider doesn't define. The call returns the
   code default with `FLAG_NOT_FOUND` in the details, and doesn't throw.
-- Reset between tests with `await OpenFeature.close()` or `await OpenFeature.clearProviders()`
-  plus `OpenFeature.clearHooks()` and `clearHandlers()`.
+- Reset between tests with the clear functions, since `close()` doesn't reset state:
+  `await OpenFeature.clearProviders()` (closes providers and restores the no-op provider),
+  `OpenFeature.clearHooks()`, and `clearHandlers()`. Also clear global context: `setContext({})`
+  on the server SDK, `await OpenFeature.clearContexts()` on the web SDK.
 - Parallel tests: Jest and Vitest run each test file in its own module scope by default, so the
   singleton is per file. For concurrent tests in one file (`test.concurrent`), give each test its
   own domain, `setProviderAndWait(domain, provider)` and `getClient(domain)`, and have the code
