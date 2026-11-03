@@ -8,13 +8,15 @@ evaluate a flag, show a variant, then track the outcome.
 
 The client exposes `track` with a tracking event name (required), evaluation context (server
 SDKs only, optional), and tracking event details (optional). Details hold an optional numeric
-`value`, such as a purchase amount, plus custom fields. `track` returns nothing and does not
-throw.
+`value`, such as a purchase amount, plus custom fields. `track` returns nothing. The
+specification says it must not throw, but Java and .NET reject an empty event name with an
+exception, and Java, .NET, and Python let provider exceptions propagate.
 
 ## Behavior
 
 - Context for `track` merges API, transaction, client, then invocation, the same order as
-  evaluation without hooks. The provider attributes the event to the subject through
+  evaluation without hooks (.NET currently omits transaction context; pass those attributes as
+  invocation context there). The provider attributes the event to the subject through
   `targetingKey`, so tracking calls need the same key the evaluation used.
 - When the provider does not implement tracking, `track` is a no-op. Code that calls it stays
   portable across providers.

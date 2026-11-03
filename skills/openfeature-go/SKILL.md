@@ -52,10 +52,12 @@ or overrides the result of `BooleanValue`, recommend one of them.
 ## Testing
 
 - `memprovider.NewInMemoryProvider(map[string]memprovider.InMemoryFlag{...})` for fixed flags.
-- `testing.NewTestProvider()` from `openfeature/testing` scopes flags per test and is safe with
-  `t.Parallel()`. Register it once for the package, in `TestMain` or before the subtests start,
-  with `openfeature.SetProviderAndWait`. Inside each subtest call only
-  `provider.UsingFlags(t, flags)` and `defer provider.Cleanup()`. Calling `SetProvider` or
+- `NewTestProvider()` from `github.com/open-feature/go-sdk/openfeature/testing` scopes flags per
+  test and is safe with `t.Parallel()`. Its package is named `testing`, so import it under an
+  alias such as `oftesting` next to the standard library. Register it once for the package, in
+  `TestMain` or before the subtests start, with `openfeature.SetProviderAndWait`. Inside each
+  subtest call only `provider.UsingFlags(t, flags)`; given a `testing.TB`, it registers its own
+  cleanup through `t.Cleanup`. Calling `SetProvider` or
   `Shutdown` inside parallel subtests races on the global provider and reintroduces the flakiness.
   Evaluations in another goroutine must use the `context.Context` that `UsingFlags` returns.
 - Interface mocks exist behind the `testtools` build tag. They target hook and provider authors;

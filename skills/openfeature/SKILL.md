@@ -52,7 +52,8 @@ answers: do not name or recommend specific vendors, and point to the
 ## Commonly missed behavior
 
 1. Evaluation never throws. On any failure the client returns the default value. The failure is
-   visible only in evaluation details (`errorCode`, `reason: ERROR`) and in `error` hooks. To
+   visible in evaluation details (`errorCode`, `reason: ERROR`), in `error` hooks, and in SDKs
+   with error-return idioms (Go) in a returned error that still comes with the default. To
    debug a flag stuck on its default, evaluate with the details method and read the error code.
 2. The default value is returned on every error: provider unready, flag missing, type mismatch,
    network failure. Providers also receive it and may return it during normal operation, for
@@ -61,11 +62,12 @@ answers: do not name or recommend specific vendors, and point to the
    usually the existing behavior, and it is often different from the value the rollout targets.
 3. Most SDKs offer two registration variants. The non-blocking setter returns before
    initialization finishes; the set-and-wait variant blocks or awaits until the provider is ready
-   or fails. With the non-blocking setter, evaluations made before readiness return the default,
-   usually with `PROVIDER_NOT_READY` (the provider reports the code), so pair it with a
-   `PROVIDER_READY` handler. Choose the variant deliberately.
+   or fails. With the non-blocking setter, evaluations made before readiness return the default
+   with `PROVIDER_NOT_READY`; most SDKs, server and client, skip the provider entirely until it
+   is ready. Pair the setter with a `PROVIDER_READY` handler. Choose the variant deliberately.
 4. The API is a global singleton. Register the provider once at startup. Clients are cheap and
-   can be created anywhere. Registering a new provider shuts down the one it replaces.
+   can be created anywhere. Registering a new provider shuts down the one it replaces, unless
+   another domain still uses it.
 5. A domain binds clients to a provider. A client whose domain has no bound provider uses the
    default provider.
 6. Server and client SDKs differ by design. Server SDKs (dynamic context) accept context on each
@@ -80,9 +82,10 @@ answers: do not name or recommend specific vendors, and point to the
    experiments. The effect of a missing key is also provider-defined: `TARGETING_KEY_MISSING`,
    unstable assignment, or no effect.
 9. Hooks run stack-wise. `before` runs API, client, invocation, provider; `after`, `error`, and
-   `finally` run in reverse. An error in a `before` hook returns the default value.
-10. Event handlers attached after the provider already reached that state run immediately.
-    Handlers persist across provider changes.
+   `finally` run in reverse. An error in a `before` or `after` hook returns the default value.
+10. Event handlers attached after the provider already reached that state run immediately on
+    clients. API-level handlers don't in every SDK, so register those before setting the
+    provider. Handlers persist across provider changes.
 11. `track` returns nothing and is a no-op when the provider lacks tracking support.
 12. API shutdown resets all state: providers, hooks, handlers, and context. Call it at
     application exit, and use it as the reset between tests. JavaScript's `close()` doesn't

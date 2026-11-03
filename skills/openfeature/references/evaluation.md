@@ -16,18 +16,18 @@ optional evaluation options (per-call hooks and hook hints).
 ## Failure behavior
 
 Evaluation never throws. Every failure returns the default value with `reason: ERROR` and an
-error code. A flag that "always returns the default" is nearly always one of these; evaluate
+error code. SDKs with error-return idioms (Go) also return an error alongside the default. A flag that "always returns the default" is nearly always one of these; evaluate
 with the details form to find out which.
 
 | Error code | Usual cause |
 |---|---|
-| `PROVIDER_NOT_READY` | Evaluated before initialization finished. Reported by the provider (requirement 2.2.7). |
+| `PROVIDER_NOT_READY` | Evaluated before initialization finished. Most SDKs set it in the client without calling the provider; providers may also return it (requirement 2.2.7). |
 | `FLAG_NOT_FOUND` | Key typo, wrong environment or project, flag not yet created. |
 | `TYPE_MISMATCH` | Typed method does not match the flag's type, such as a string method on a boolean flag. |
 | `TARGETING_KEY_MISSING` | Provider requires `targetingKey` and context has none. |
 | `INVALID_CONTEXT` | Context fails provider requirements. |
 | `PARSE_ERROR` | Provider could not parse the flag configuration. |
-| `PROVIDER_FATAL` | Provider is unrecoverable, often bad credentials. |
+| `PROVIDER_FATAL` | Provider is unrecoverable, often bad credentials. Most SDKs stop calling it. |
 | `GENERAL` | Anything else; read `errorMessage`. |
 
 ## Reasons
@@ -42,7 +42,7 @@ with the details form to find out which.
 | `DISABLED` | Flag is disabled in the management system. |
 | `STALE` | Value may be out of date. |
 | `ERROR` | Evaluation failed; the code default was returned. |
-| `UNKNOWN` | Provider gave no reason. |
+| `UNKNOWN` | Provider could not determine the reason. A provider that sets no reason leaves the field empty. |
 
 Providers may return reasons outside this list.
 

@@ -104,8 +104,14 @@ Enforced in review:
 1. Work on a feature branch. Commits follow Conventional Commits with the skill as scope
    (`feat(openfeature-go): ...`) and require DCO sign-off (`git commit -s`).
 2. Run the gates: `./bin/validate-skill.sh` and `./bin/check-skill-inventory.py`.
-3. For a change that can alter when a skill triggers or what an agent does, run the skill's evals
-   with and without the change, on a frontier and a small model, and report results in the PR.
-   See the "Evals" section above and `CONTRIBUTING.md`.
+3. Run the evals for every change under `skills/` or to `bin/run-evals.py`, and include the
+   results in the PR. Wording fixes and factual corrections count: they change what agents answer.
+   Run the full suite on a frontier and a small model, using full model IDs rather than aliases so
+   the PR records the version, for example
+   `bin/run-evals.py --model claude-haiku-5-5 --reps 3 --baseline-ref origin/main`. Run one model
+   at a time; parallel runs make child sessions fail their login check. Fill in the PR template's
+   "Eval results" table with every arm for both models, and under "What differed" explain each
+   eval where the change scored below `main`. Write "Not applicable" only for changes outside
+   `skills/` and the eval harness. See the "Evals" section above and `CONTRIBUTING.md`.
 4. Sweep for stale references: README table, `marketplace.json`, cross-references in
    other skills, `docs/provider-skills.md`.

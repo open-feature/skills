@@ -18,8 +18,9 @@ value, merged evaluation context, client metadata, and provider metadata.
 
 Hooks register at four levels: API (all evaluations), client, invocation (evaluation options),
 and provider (supplied by the provider itself). `before` runs API, client, invocation, provider.
-`after`, `error`, and `finally` run in the reverse order. Within a level, hooks run in the order
-they were added.
+Within a level, `before` hooks run in the order they were added. `after`, `error`, and `finally`
+run as a stack: provider, invocation, client, API, and within each level in reverse order of
+addition.
 
 ## Error semantics
 
