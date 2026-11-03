@@ -1,6 +1,6 @@
 ---
 name: openfeature-js
-description: 'OpenFeature in JavaScript and TypeScript: Node.js server SDK (@openfeature/server-sdk), web SDK (@openfeature/web-sdk), and React SDK (@openfeature/react-sdk). Package selection, provider registration, async versus sync evaluation, transaction context with AsyncLocalStorage, React hooks, suspense, re-rendering, and test utilities. Use whenever a JavaScript or TypeScript file imports an @openfeature package, or when adding, reviewing, debugging, or testing feature flags in Node.js, Express, NestJS, browser, or React code that uses OpenFeature. Also use on "useFlag", "OpenFeatureProvider", "setProviderAndWait", "getBooleanValue". Pair with the openfeature skill for concepts. Vendor-neutral; defer to a provider skill for provider packages and configuration.'
+description: 'OpenFeature in JavaScript and TypeScript: Node.js server SDK (@openfeature/server-sdk), web SDK (@openfeature/web-sdk), and React SDK (@openfeature/react-sdk). Package selection, provider registration, async versus sync evaluation, transaction context with AsyncLocalStorage, React hooks, suspense, re-rendering, and test utilities. Use whenever a JavaScript or TypeScript file imports an @openfeature package, or when adding, reviewing, debugging, or testing feature flags in Node.js, Express, NestJS, browser, or React code, including writing Jest, Vitest, or React Testing Library tests for a component that reads a flag, unless the project uses a different flag SDK. Also use on "useFlag", "useBooleanFlagValue", "OpenFeatureProvider", "OpenFeatureTestProvider", "setProviderAndWait", "getBooleanValue". Pair with the openfeature skill for concepts. Vendor-neutral; defer to a provider skill for provider packages and configuration.'
 ---
 
 # OpenFeature in JavaScript and TypeScript
@@ -35,7 +35,8 @@ and one does not work with the other SDK.
   once, then in middleware call
   `OpenFeature.setTransactionContext({ targetingKey: user.id, ...attrs }, () => next())`. Put
   `targetingKey` in that object; leaving it for each call site defeats the middleware.
-- Shutdown is `await OpenFeature.close()`.
+- Shutdown is `await OpenFeature.close()`. It closes providers but, unlike the spec, does not
+  reset API state: providers, hooks, handlers, and context stay registered ([js-sdk #1374](https://github.com/open-feature/js-sdk/issues/1374)).
 
 ## Web SDK
 
@@ -60,9 +61,24 @@ and one does not work with the other SDK.
 
 ## Testing
 
-Each SDK exports an in-memory provider (`InMemoryProvider`; newer releases add
-`TypedInMemoryProvider`). Reset between tests with `await OpenFeature.close()` or
-`await OpenFeature.clearProviders()` plus `OpenFeature.clearHooks()` and `clearHandlers()`.
+Strategy and the cases worth covering are in the `openfeature` skill's testing reference.
+
+- Use the SDK's in-memory provider (`InMemoryProvider`; newer releases add
+  `TypedInMemoryProvider`), registered with `await OpenFeature.setProviderAndWait(provider)`.
+  Don't hand-roll a stub or `jest.fn()` `Client`: it skips context merging, hooks, and error
+  handling. Stubbing your own per-flag accessor is fine.
+- Flags are `{ variants, defaultVariant, disabled }` per key. `provider.putConfiguration(flags)`
+  swaps the set mid-test and emits `ConfigurationChanged`.
+- Cover the default path: evaluate a key the provider doesn't define. The call returns the
+  code default with `FLAG_NOT_FOUND` in the details, and doesn't throw.
+- Reset between tests with the clear functions, since `close()` doesn't reset state:
+  `await OpenFeature.clearProviders()` (closes providers and restores the no-op provider),
+  `OpenFeature.clearHooks()`, and `clearHandlers()`. Also clear global context: `setContext({})`
+  on the server SDK, `await OpenFeature.clearContexts()` on the web SDK.
+- Parallel tests: Jest and Vitest run each test file in its own module scope by default, so the
+  singleton is per file. For concurrent tests in one file (`test.concurrent`), give each test its
+  own domain, `setProviderAndWait(domain, provider)` and `getClient(domain)`, and have the code
+  under test take the client or domain as a parameter.
 
 ## Sources of truth
 
