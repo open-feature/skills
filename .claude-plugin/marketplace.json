@@ -37,6 +37,11 @@
       "name": "openfeature-kotlin",
       "source": "./skills/openfeature-kotlin",
       "description": "OpenFeature in Kotlin for Android and Kotlin Multiplatform: coroutine registration, status flows, global context reconciliation, events, test providers."
+    },
+    {
+      "name": "openfeature-java",
+      "source": "./skills/openfeature-java",
+      "description": "OpenFeature in Java: registration, typed evaluation, ThreadLocal transaction context, hooks, events, in-memory provider, JUnit extension."
     }
   ]
 }
