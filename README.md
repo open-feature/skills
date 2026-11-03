@@ -38,6 +38,7 @@ Then install `openfeature` and the SDK skill for the language in use.
 | [`openfeature`](skills/openfeature/SKILL.md) | Core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing. |
 | [`openfeature-js`](skills/openfeature-js/SKILL.md) | JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK. |
 | [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
+| [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
 
 ## Design
 

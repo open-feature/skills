@@ -22,6 +22,11 @@
       "name": "openfeature-go",
       "source": "./skills/openfeature-go",
       "description": "OpenFeature in Go: registration, evaluation method families, context.Context transaction context, test provider."
+    },
+    {
+      "name": "openfeature-dotnet",
+      "source": "./skills/openfeature-dotnet",
+      "description": "OpenFeature in .NET: provider status after SetProviderAsync, async evaluation, AsyncLocal transaction context, OpenFeature.Hosting DI, InMemoryProvider tests."
     }
   ]
 }
