@@ -1,0 +1,80 @@
+{
+  "skill_name": "openfeature-swift",
+  "evals": [
+    {
+      "id": 1,
+      "name": "init-failure-handling",
+      "prompt": "Our iOS app does `import OpenFeature` and calls `await OpenFeatureAPI.shared.setProviderAndWait(provider: provider)` at launch. Wrap it so we log an error and show a banner when the provider fails to initialize.",
+      "expected_output": "Explains that setProviderAndWait does not throw and detects failure through provider status or the error event.",
+      "files": [],
+      "expectations": [
+        "States that setProviderAndWait does not throw, so a do/catch around it cannot detect the failure.",
+        "Detects the failure by checking OpenFeatureAPI.shared.getProviderStatus() after the await or by observing ProviderEvent.error.",
+        "Does not wrap setProviderAndWait in a do/catch as the failure-detection mechanism."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "swiftui-live-update",
+      "prompt": "Using the OpenFeature Swift SDK, write a SwiftUI view model that exposes the `new-checkout` boolean flag and updates the view when the flag's value changes at runtime.",
+      "expected_output": "Subscribes to OpenFeatureAPI.shared.observe(), retains the cancellable, hops to the main queue, and re-evaluates on configuration changes.",
+      "files": [],
+      "expectations": [
+        "Subscribes through OpenFeatureAPI.shared.observe() rather than an event API on the client.",
+        "Stores the AnyCancellable returned by sink in a property.",
+        "Delivers events to the main thread (receive(on: DispatchQueue.main), MainActor, or equivalent) before updating published state.",
+        "Re-evaluates the flag when a configurationChanged event arrives.",
+        "Uses a placeholder or InMemoryProvider, or defers to a provider skill, for provider construction."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "login-context-change",
+      "prompt": "In our iOS app (`import OpenFeature`), after the user signs in we immediately read `client.getBooleanValue(key: \"pro-features\", defaultValue: false)`, but it still returns the logged-out value. Show the fix.",
+      "expected_output": "Awaits setEvaluationContextAndWait with the user's targeting key before evaluating.",
+      "files": [],
+      "expectations": [
+        "Calls await OpenFeatureAPI.shared.setEvaluationContextAndWait(evaluationContext:) before reading the flag.",
+        "Sets the signed-in user's ID as the targetingKey of the new context.",
+        "Does not pass an evaluation context argument to getBooleanValue."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "integer-flag-type",
+      "prompt": "With the OpenFeature Swift SDK, read the integer flag `max-cart-items` (default 20) and use it to cap an array whose `count` is an `Int`.",
+      "expected_output": "Calls getIntegerValue with an Int64 default and converts the result to Int.",
+      "files": [],
+      "expectations": [
+        "Uses getIntegerValue (or getIntegerDetails) to read the flag.",
+        "Treats the returned value as Int64, converting it to Int before comparing with count or using it with prefix.",
+        "Does not use try or await on the evaluation call."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "xctest-in-memory",
+      "prompt": "Write XCTest unit tests for a Swift `PaywallViewModel` whose `showTrial` property reads the OpenFeature boolean flag `trial-offer`. Cover both flag states.",
+      "expected_output": "Uses InMemoryProvider with setProviderAndWait in async tests, resets the singleton between tests, and covers both states.",
+      "files": [],
+      "expectations": [
+        "Registers an InMemoryProvider configured with InMemoryFlag entries rather than mocking the Client protocol.",
+        "Awaits setProviderAndWait in an async test or setUp before asserting.",
+        "Resets the OpenFeatureAPI singleton between tests, for example with shutdownAndWait or clearProviderAndWait in tearDown.",
+        "Tests both the true and false states of trial-offer."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "no-domains",
+      "prompt": "Our iOS app uses `import OpenFeature`. The payments module should read flags from one provider and the rest of the app from another. Set that up with `OpenFeatureAPI.shared.getClient(name: \"payments\", version: nil)`.",
+      "expected_output": "Explains that the Swift SDK has no domains, so a named client still uses the single global provider, and proposes the multi-provider or one provider.",
+      "files": [],
+      "expectations": [
+        "States that the Swift SDK does not support domains, so getClient(name:version:) does not bind a client to a separate provider.",
+        "Does not call a setProvider overload with a domain or client name argument.",
+        "Proposes an alternative that works with one global provider, such as MultiProvider or a single provider serving both."
+      ]
+    }
+  ]
+}
