@@ -42,6 +42,11 @@
       "name": "openfeature-java",
       "source": "./skills/openfeature-java",
       "description": "OpenFeature in Java: registration, typed evaluation, ThreadLocal transaction context, hooks, events, in-memory provider, JUnit extension."
+    },
+    {
+      "name": "openfeature-ruby",
+      "source": "./skills/openfeature-ruby",
+      "description": "OpenFeature in Ruby: registration, keyword-argument evaluation, thread-local transaction context, hooks, in-memory provider testing."
     }
   ]
 }

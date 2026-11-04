@@ -42,6 +42,7 @@ Then install `openfeature` and the SDK skill for the language in use.
 | [`openfeature-swift`](skills/openfeature-swift/SKILL.md) | Swift SDK for iOS, macOS, watchOS, and tvOS. |
 | [`openfeature-kotlin`](skills/openfeature-kotlin/SKILL.md) | Kotlin SDK for Android and Kotlin Multiplatform clients. |
 | [`openfeature-java`](skills/openfeature-java/SKILL.md) | Java SDK. |
+| [`openfeature-ruby`](skills/openfeature-ruby/SKILL.md) | Ruby SDK. |
 
 ## Design
 
