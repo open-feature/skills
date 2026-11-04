@@ -47,6 +47,11 @@
       "name": "openfeature-ruby",
       "source": "./skills/openfeature-ruby",
       "description": "OpenFeature in Ruby: registration, keyword-argument evaluation, thread-local transaction context, hooks, in-memory provider testing."
+    },
+    {
+      "name": "openfeature-python",
+      "source": "./skills/openfeature-python",
+      "description": "OpenFeature in Python: registration, sync and async evaluation, contextvars transaction context, in-memory provider tests."
     }
   ]
 }
