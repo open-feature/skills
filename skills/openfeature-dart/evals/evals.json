@@ -1,0 +1,87 @@
+{
+  "skill_name": "openfeature-dart",
+  "evals": [
+    {
+      "id": 1,
+      "name": "server-required-defaults-review",
+      "prompt": "Review this Dart code that uses package:openfeature_dart_server_sdk and suggest fixes:\n\n```dart\nfinal api = OpenFeatureAPI();\napi.setProvider(provider);\nfinal client = api.getClient('pricing');\n\nFuture<int> discountFor(User user) async {\n  final ctx = EvaluationContext(targetingKey: user.id, attributes: {});\n  if (await client.getBooleanFlag('discounts-enabled', context: ctx)) {\n    return client.getIntegerFlag('discount-percent', context: ctx);\n  }\n  return 0;\n}\n```",
+      "expected_output": "Recommends the required-default getBooleanValue/getIntegerValue methods, awaiting setProviderAndWait, and notes the implicit defaults.",
+      "files": [],
+      "expectations": [
+        "Points out that getBooleanFlag and getIntegerFlag calls without defaultValue silently default to false and 0.",
+        "Recommends getBooleanValue and getIntegerValue (or the matching get*EvaluationDetails) with an explicit defaultValue.",
+        "Recommends replacing the unawaited api.setProvider(provider) with await api.setProviderAndWait(provider).",
+        "Notes that setProvider swallows initialization errors, or that setProviderAndWait throws on initialization failure.",
+        "Does not claim that the server SDK evaluation methods are synchronous."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "shelf-transaction-context",
+      "prompt": "I have a Dart shelf server using openfeature_dart_server_sdk. Add middleware so every flag evaluation in a request uses the authenticated user's ID (from request.context['userId']) as the targeting key, without passing an EvaluationContext at each call site. Requests are handled concurrently.",
+      "expected_output": "Middleware wraps the inner handler in TransactionContextManager().withContext with targetingKey; no pushContext/popContext.",
+      "files": [],
+      "expectations": [
+        "Wraps the inner handler call in TransactionContextManager().withContext(...) or registers a ZoneTransactionContextPropagator and uses setTransactionContext.",
+        "Puts the user's ID under targetingKey in the transaction context.",
+        "Does not use pushContext/popContext (or a shared mutable field) to set per-request context.",
+        "Calls the inner handler from inside the withContext (or setTransactionContext) callback, so evaluations run within the zone.",
+        "Registers the provider at startup with await setProviderAndWait before serving requests."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "flutter-startup",
+      "prompt": "Add OpenFeature to my Flutter app. The user ID is known at startup from secure storage. Show main() and a widget that shows a 'New checkout' button when the boolean flag new-checkout is on. Use the in-memory provider for now; I'll swap in a real provider later.",
+      "expected_output": "Uses openfeature_dart_client_sdk, awaits setEvaluationContextAndWait and setProviderAndWait before runApp, evaluates synchronously.",
+      "files": [],
+      "expectations": [
+        "Depends on and imports openfeature_dart_client_sdk, not openfeature_dart_server_sdk.",
+        "Awaits setProviderAndWait (not setProvider) before runApp.",
+        "Sets the evaluation context with setEvaluationContextAndWait (or setEvaluationContext) at startup rather than passing context to the evaluation call.",
+        "Evaluates the flag synchronously, client.getBooleanValue('new-checkout', false), without await.",
+        "Calls WidgetsFlutterBinding.ensureInitialized() before awaiting startup work in main."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "flutter-login-reacts",
+      "prompt": "In my Flutter app using openfeature_dart_client_sdk, when a user logs in I need flags to re-evaluate for them, and the home screen (a StatefulWidget) should update when flag values change at runtime. Write the login handler and the home screen state class.",
+      "expected_output": "Awaits setEvaluationContextAndWait on login; subscribes with addHandler for configurationChanged/contextChanged, calls setState, cancels the subscription in dispose.",
+      "files": [],
+      "expectations": [
+        "Calls await OpenFeatureAPI.instance.setEvaluationContextAndWait(EvaluationContext(targetingKey: ...)) on login.",
+        "Registers a handler with addHandler for ProviderEventType.configurationChanged.",
+        "Registers a handler for ProviderEventType.contextChanged, or re-evaluates after awaiting the context change.",
+        "Cancels the ProviderEventSubscription (cancel() or removeHandler) in dispose().",
+        "Evaluates flags synchronously in build or setState, with no context argument."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "server-unit-tests",
+      "prompt": "Write package:test unit tests for this Dart function that uses openfeature_dart_server_sdk. Cover the flag on, the flag off, and the flag missing.\n\n```dart\nFuture<String> greeting(FeatureClient client) async =>\n    await client.getBooleanValue('new-greeting', defaultValue: false)\n        ? 'Hello, new world'\n        : 'Hello';\n```",
+      "expected_output": "Uses InMemoryProvider with setProviderAndWait in setUp and OpenFeatureAPI.resetInstance in tearDown; no mocks.",
+      "files": [],
+      "expectations": [
+        "Uses the SDK's InMemoryProvider rather than a mock or fake FeatureClient.",
+        "Registers the provider with await setProviderAndWait.",
+        "Resets state between tests with await OpenFeatureAPI.resetInstance() or await api.shutdown() in tearDown.",
+        "Has a test where the provider does not define new-greeting and asserts the result is 'Hello'.",
+        "Imports InMemoryProvider from package:openfeature_dart_server_sdk/feature_provider.dart."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "server-graceful-shutdown",
+      "prompt": "My Dart backend uses openfeature_dart_server_sdk. Add graceful shutdown on SIGTERM so the flag provider is closed cleanly before the process exits.",
+      "expected_output": "Listens on ProcessSignal.sigterm and awaits OpenFeatureAPI().shutdown().",
+      "files": [],
+      "expectations": [
+        "Listens for ProcessSignal.sigterm (and optionally sigint).",
+        "Awaits OpenFeatureAPI().shutdown() (or api.shutdown()) before exiting.",
+        "Does not use api.dispose() as the shutdown call, or if dispose is mentioned, explains that shutdown() is the reusable reset and dispose is permanent."
+      ]
+    }
+  ]
+}
