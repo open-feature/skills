@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run skill evals with and without the skills installed, then grade the answers.
 
-Each run is a fresh headless `claude -p` session in an empty temporary project, so the
-baseline cannot see this repository. The with-skill arm gets every skill under skills/
+Each run is a fresh headless `claude -p` session (or `opencode run` with --agent opencode) in an
+empty temporary project, so the baseline cannot see this repository. The with-skill arm gets every skill under skills/
 copied into the project's .claude/skills/ and must trigger them on its own, which also
 tests the descriptions. Web access is disabled in every arm to keep runs comparable;
 --allow-docs lets every arm, but not the grader, fetch pages from openfeature.dev only.
@@ -12,6 +12,11 @@ Usage:
   bin/run-evals.py --skill openfeature-go --model sonnet
   bin/run-evals.py --baseline-ref origin/main             # adds a third arm from a git ref
   bin/run-evals.py --model haiku --allow-docs             # every arm may fetch openfeature.dev
+  bin/run-evals.py --agent opencode --model github-copilot/gpt-6-luna
+
+opencode runs use --standalone with an empty config directory and Claude Code compatibility
+off, so global rules, skills, and MCP servers stay out; the login under ~/.local/share is kept.
+Grading always uses Claude.
 
 Results land in local/skill-evals/<timestamp>-<model>[-docs]/ (gitignored): one directory per
 eval, arm, and repetition with answer.md, run.json, and grading.json, plus summary.md.
@@ -19,6 +24,7 @@ eval, arm, and repetition with answer.md, run.json, and grading.json, plus summa
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -81,8 +87,82 @@ def claude(prompt: str, model: str, cwd: Path, tools: str | None,
     return events
 
 
-def install_skills(project: Path, source: Path) -> None:
-    dest = project / ".claude" / "skills"
+def run_claude(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
+    events = claude(prompt, model, cwd, "Read,Skill,Glob,Grep", allow_docs)
+    result = next((e for e in events if e.get("type") == "result"), {})
+    tool_uses = [(b["name"], b["input"]) for e in events if e.get("type") == "assistant"
+                 for b in e["message"]["content"] if b.get("type") == "tool_use"]
+    usage = result.get("usage", {})
+    return {
+        "answer": result.get("result", ""), "error": result.get("is_error", True),
+        "skills": {i.get("skill") or i.get("command", "") for n, i in tool_uses if n == "Skill"},
+        "reads": {i.get("file_path", "") for n, i in tool_uses if n == "Read"},
+        "fetches": {i.get("url", "") for n, i in tool_uses if n == "WebFetch"},
+        "tokens": sum(usage.get(k, 0) for k in
+                      ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+        "output_tokens": usage.get("output_tokens", 0),
+        "cost_usd": result.get("total_cost_usd", 0),
+        "duration_s": round(result.get("duration_ms", 0) / 1000, 1),
+    }
+
+
+def run_opencode(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
+    # The project config denies everything but read-only tools. `question` would wait for a
+    # user that headless runs do not have.
+    webfetch = {"*": "deny", "https://openfeature.dev/*": "allow"} if allow_docs else "deny"
+    (cwd / "opencode.json").write_text(json.dumps({"permission": {
+        "bash": "deny", "edit": "deny", "task": "deny", "websearch": "deny", "question": "deny",
+        "webfetch": webfetch}}))
+    with tempfile.TemporaryDirectory() as config_home:
+        # opencode takes its project directory from PWD, not the process cwd.
+        env = dict(os.environ, PWD=str(cwd), XDG_CONFIG_HOME=config_home, OPENCODE_DISABLE_CLAUDE_CODE="1")
+        start = time.time()
+        try:
+            out = subprocess.run(["opencode", "run", "--standalone", "--format", "json", "-m", model, prompt],
+                                 cwd=cwd, env=env, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL, timeout=600).stdout
+        except subprocess.TimeoutExpired:
+            out = ""
+        duration = time.time() - start
+    events = []
+    for line in out.splitlines():
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    parts = [e.get("part", {}) for e in events]
+    # Count only calls that succeeded: models also call skills that do not exist, and denied
+    # fetches still appear as tool parts.
+    tools = [(p.get("tool", ""), p["state"].get("input", {})) for p in parts
+             if p.get("type") == "tool" and p.get("state", {}).get("status") == "completed"
+             and not str(p["state"].get("output", "")).startswith("Error")]
+    finishes = [p for p in parts if p.get("type") == "step-finish"]
+    tokens = [p.get("tokens", {}) for p in finishes]
+    # The answer is the last message's text, like Claude's result; earlier steps hold narration.
+    texts = [p for p in parts if p.get("type") == "text"]
+    last = texts[-1].get("messageID") if texts else None
+    answer = "".join(p.get("text", "") for p in texts if p.get("messageID") == last).strip()
+    errors = [str(e.get("error", {}).get("message", "")) for e in events if e.get("type") == "error"]
+    return {
+        "answer": answer,
+        "error": bool(errors) or not finishes,
+        "error_message": "; ".join(errors) or ("" if finishes else "no response"),
+        "skills": {i.get("name") or i.get("id", "") for n, i in tools if n == "skill"},
+        "reads": {i.get("filePath") or i.get("file_path", "") for n, i in tools if n == "read"},
+        "fetches": {i.get("url", "") for n, i in tools if n == "webfetch"},
+        "tokens": sum(t.get("input", 0) + t.get("output", 0) + t.get("reasoning", 0)
+                      + t.get("cache", {}).get("read", 0) + t.get("cache", {}).get("write", 0) for t in tokens),
+        "output_tokens": sum(t.get("output", 0) + t.get("reasoning", 0) for t in tokens),
+        "cost_usd": sum(p.get("cost", 0) for p in finishes),
+        "duration_s": round(duration, 1),
+    }
+
+
+AGENTS = {"claude": (run_claude, ".claude"), "opencode": (run_opencode, ".opencode")}
+
+
+def install_skills(project: Path, source: Path, agent: str) -> None:
+    dest = project / AGENTS[agent][1] / "skills"
     dest.mkdir(parents=True)
     for skill in (source / "skills").iterdir():
         if (skill / "SKILL.md").exists():
@@ -95,30 +175,18 @@ def run_one(job: dict) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         project = Path(tmp)
         if job["skills_source"]:
-            install_skills(project, job["skills_source"])
-        events = claude(job["prompt"] + PROMPT_SUFFIX, job["model"], project, "Read,Skill,Glob,Grep",
-                        job["allow_docs"])
+            install_skills(project, job["skills_source"], job["agent"])
+        res = AGENTS[job["agent"]][0](job["prompt"] + PROMPT_SUFFIX, job["model"], project, job["allow_docs"])
 
-    result = next((e for e in events if e.get("type") == "result"), {})
-    tool_uses = [b for e in events if e.get("type") == "assistant"
-                 for b in e["message"]["content"] if b.get("type") == "tool_use"]
-    triggered = sorted({b["input"].get("skill") or b["input"].get("command", "")
-                        for b in tool_uses if b["name"] == "Skill"})
-    reads = sorted({Path(b["input"].get("file_path", "")).name
-                    for b in tool_uses if b["name"] == "Read"})
-    fetched = sorted({b["input"].get("url", "") for b in tool_uses if b["name"] == "WebFetch"})
-    usage = result.get("usage", {})
+    triggered = sorted(res["skills"] - {""})
+    fetched = sorted(res["fetches"] - {""})
     run = {
-        "eval": job["eval_name"], "arm": job["arm"], "rep": job["rep"],
-        "error": result.get("is_error", True),
-        "skills_triggered": triggered, "files_read": reads, "urls_fetched": fetched,
-        "tokens": sum(usage.get(k, 0) for k in
-                      ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
-        "output_tokens": usage.get("output_tokens", 0),
-        "cost_usd": result.get("total_cost_usd", 0),
-        "duration_s": round(result.get("duration_ms", 0) / 1000, 1),
+        "eval": job["eval_name"], "arm": job["arm"], "rep": job["rep"], "error": res["error"],
+        "skills_triggered": triggered, "files_read": sorted({Path(r).name for r in res["reads"] if r}),
+        "urls_fetched": fetched,
+        **{k: res[k] for k in ("tokens", "output_tokens", "cost_usd", "duration_s")},
     }
-    answer = result.get("result", "")
+    answer = res["answer"]
     (out_dir / "answer.md").write_text(answer)
 
     if run["error"] or not answer:
@@ -173,7 +241,9 @@ def summarize(runs: list[dict], path: Path, header: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skill", action="append", help="skill to evaluate (default: all)")
-    ap.add_argument("--model", default="haiku")
+    ap.add_argument("--agent", choices=sorted(AGENTS), default="claude",
+                    help="CLI that answers the evals; grading always uses claude")
+    ap.add_argument("--model", default="haiku", help="model ID; provider/model for opencode")
     ap.add_argument("--grader-model", default="sonnet")
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--workers", type=int, default=6)
@@ -182,17 +252,24 @@ def main() -> int:
                     help="let every arm fetch openfeature.dev (the grader stays offline)")
     args = ap.parse_args()
 
-    if shutil.which("claude") is None:
-        print("claude CLI not found", file=sys.stderr)
-        return 1
+    for cli in {"claude", args.agent}:
+        if shutil.which(cli) is None:
+            print(f"{cli} CLI not found", file=sys.stderr)
+            return 1
 
     with tempfile.TemporaryDirectory() as tmp:
-        check = claude("Reply with the single word ok", args.model, Path(tmp), None)
+        check = claude("Reply with the single word ok", args.grader_model, Path(tmp), None)
     probe = next((e for e in check if e.get("type") == "result"), {"is_error": True, "result": "no response"})
     if probe.get("is_error"):
         print(f"claude CLI preflight failed: {probe.get('result')}\nRun `claude` and `/login`, then retry.",
               file=sys.stderr)
         return 1
+    if args.agent != "claude":
+        with tempfile.TemporaryDirectory() as tmp:
+            res = AGENTS[args.agent][0]("Reply with the single word ok", args.model, Path(tmp), False)
+        if res["error"] or not res["answer"]:
+            print(f"{args.agent} preflight failed for {args.model}: {res.get('error_message')}", file=sys.stderr)
+            return 1
 
     arms = {"without_skill": None, "with_skill": ROOT}
     ref_dir = None
@@ -203,7 +280,8 @@ def main() -> int:
         subprocess.run(["tar", "-x", "-C", str(ref_dir)], input=archive, check=True)
         arms["main_skill"] = ref_dir
 
-    out_root = ROOT / "local" / "skill-evals" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.model}{'-docs' if args.allow_docs else ''}"
+    label = args.model.replace("/", "-")
+    out_root = ROOT / "local" / "skill-evals" / f"{time.strftime('%Y%m%d-%H%M%S')}-{label}{'-docs' if args.allow_docs else ''}"
     jobs = []
     for evals_file in sorted((ROOT / "skills").glob("*/evals/evals.json")):
         data = json.loads(evals_file.read_text())
@@ -216,13 +294,14 @@ def main() -> int:
                     jobs.append({"eval_name": name, "arm": arm, "rep": rep, "prompt": ev["prompt"],
                                  "expectations": ev["expectations"], "skills_source": source,
                                  "model": args.model, "grader_model": args.grader_model, "allow_docs": args.allow_docs,
+                                 "agent": args.agent,
                                  "out_dir": out_root / name / arm / f"rep{rep}"})
 
     print(f"{len(jobs)} runs -> {out_root}", flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         runs = list(pool.map(run_one, jobs))
     summarize(runs, out_root / "summary.md",
-              f"# Eval results: {args.model}, {args.reps} reps, graded by {args.grader_model}, "
+              f"# Eval results: {args.model} ({args.agent}), {args.reps} reps, graded by {args.grader_model}, "
               f"web {'openfeature.dev only' if args.allow_docs else 'off'}, {time.strftime('%Y-%m-%d')}")
     if ref_dir:
         shutil.rmtree(ref_dir, ignore_errors=True)
