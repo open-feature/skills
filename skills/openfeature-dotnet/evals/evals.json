@@ -1,0 +1,55 @@
+{
+  "skill_name": "openfeature-dotnet",
+  "evals": [
+    {
+      "id": 1,
+      "name": "aspnetcore-hosting-di",
+      "prompt": "Add OpenFeature to this ASP.NET Core minimal API using the OpenFeature.Hosting package. `GET /checkout` should return the new checkout when the boolean flag `new-checkout` is on for the signed-in user (user ID from `HttpContext.User`). Use the in-memory provider for now.",
+      "expected_output": "Registers AddOpenFeature with an in-memory provider, injects IFeatureClient, and supplies per-request context.",
+      "files": [],
+      "expectations": [
+        "Registers OpenFeature with builder.Services.AddOpenFeature(...) and an in-memory provider inside it.",
+        "Evaluates through an injected IFeatureClient (or a client from the injected Api), not Api.Instance.GetClient().",
+        "Supplies the user ID as the targeting key, via AddContext, invocation context, or transaction context.",
+        "Awaits GetBooleanValueAsync (or GetBooleanDetailsAsync) with a default of false."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "startup-init-failure",
+      "prompt": "Review this .NET worker startup. We want the process to exit if the OpenFeature provider fails to initialize.\n\n```csharp\ntry\n{\n    await Api.Instance.SetProviderAsync(new MyProvider(config));\n}\ncatch (Exception ex)\n{\n    logger.LogCritical(ex, \"Flag provider failed\");\n    Environment.Exit(1);\n}\n```",
+      "expected_output": "Explains SetProviderAsync does not throw on init failure and shows a status or event check instead.",
+      "files": [],
+      "expectations": [
+        "States that SetProviderAsync does not throw when provider initialization fails, so the catch block does not run for that failure.",
+        "Detects the failure by checking the provider status after the await (for example client.ProviderStatus is Error or Fatal) or with a ProviderError event handler registered before SetProviderAsync.",
+        "Does not claim the failure is detectable by wrapping evaluation calls in try/catch."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "xunit-tests",
+      "prompt": "Write xUnit tests for this class, covering the flag on and off.\n\n```csharp\nusing OpenFeature;\n\npublic class Greeter\n{\n    public async Task<string> GreetAsync(string userId)\n    {\n        var client = Api.Instance.GetClient();\n        var ctx = EvaluationContext.Builder().SetTargetingKey(userId).Build();\n        var on = await client.GetBooleanValueAsync(\"new-greeting\", false, ctx);\n        return on ? \"Hello, new world\" : \"Hello\";\n    }\n}\n```",
+      "expected_output": "Uses InMemoryProvider, avoids mocking the client, and handles the global Api.Instance across parallel test classes.",
+      "files": [],
+      "expectations": [
+        "Uses InMemoryProvider with Flag<bool> definitions to drive the flag.",
+        "Does not mock IFeatureClient or FeatureClient with Moq, NSubstitute, or similar.",
+        "Addresses the shared global Api.Instance under xUnit parallelism, by injecting a client from an isolated API instance or by placing the tests in a non-parallel collection.",
+        "Awaits SetProviderAsync before evaluating, or otherwise ensures the provider is ready."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "middleware-transaction-context",
+      "prompt": "In an ASP.NET Core app that uses `Api.Instance` directly (no OpenFeature.Hosting), add middleware so every OpenFeature evaluation during a request carries the user's ID and tenant without passing an EvaluationContext at each call site.",
+      "expected_output": "Registers AsyncLocalTransactionContextPropagator and sets transaction context before calling next.",
+      "files": [],
+      "expectations": [
+        "Registers Api.Instance.SetTransactionContextPropagator(new AsyncLocalTransactionContextPropagator()) once at startup.",
+        "Calls Api.Instance.SetTransactionContext(...) in the middleware before awaiting next.",
+        "Builds the context with SetTargetingKey for the user ID and Set for the tenant."
+      ]
+    }
+  ]
+}
