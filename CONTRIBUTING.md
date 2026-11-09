@@ -91,6 +91,13 @@ Claude, with `--model <provider>/<model>` (for example `github-copilot/gpt-6-lun
 gets an empty config directory, so global rules, skills, and MCP servers stay out. Grading still
 uses Claude.
 
+`--agent copilot` runs the arms through the [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli),
+and `--grader-agent copilot` grades with it too, so no Anthropic login is needed. Maintainers can
+run the same evals in CI: adding the `run-evals` label to a pull request starts
+`.github/workflows/evals.yml` once a reviewer of the `evals` environment approves it. It runs the
+changed skills' evals on a small and a frontier model, billed to the organization's Copilot, and
+posts the summary to the run page.
+
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;
 hold the same conditions across arms.
 
