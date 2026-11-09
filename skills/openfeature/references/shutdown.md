@@ -11,7 +11,8 @@ on the SDK) releases them.
   Not every SDK complies yet: JavaScript's `close()` only shuts down providers, so tests there
   reset with the SDK's clear functions.
 - After a provider shuts down, its clients report `NOT_READY` and evaluations return defaults.
-- Replacing a provider shuts down the old one automatically. No manual call is needed.
+- Replacing a provider shuts down the old one automatically once no domain still uses it. No
+  manual call is needed.
 - In many SDKs shutdown is asynchronous. Await it, or the process can exit before buffers flush.
 
 ## Placement

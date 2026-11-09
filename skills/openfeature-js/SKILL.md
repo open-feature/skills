@@ -14,15 +14,17 @@ Conceptual questions rarely need a fetch.
 
 | Runtime | Package | Paradigm |
 |---|---|---|
-| Node.js 18+, serverless, SSR server side | `@openfeature/server-sdk` | Dynamic context |
+| Node.js 20+, serverless, SSR server side | `@openfeature/server-sdk` | Dynamic context |
 | Browser | `@openfeature/web-sdk` | Static context |
 | React | `@openfeature/react-sdk` (re-exports the web SDK) | Static context |
 | Angular | `@openfeature/angular-sdk` | Static context |
 | NestJS | `@openfeature/nestjs-sdk` (builds on the server SDK) | Dynamic context |
 
-`@openfeature/core` is a peer dependency of each. npm installs it automatically; yarn and some
-pnpm configurations need it added explicitly. Server and web providers are separate packages,
-and one does not work with the other SDK.
+The server and web SDKs peer-depend on `@openfeature/core`; React and Angular peer-depend on the
+web SDK, and NestJS on the server SDK. npm installs peers automatically; yarn and some pnpm
+configurations need the whole chain added explicitly, for example
+`yarn add @openfeature/react-sdk @openfeature/web-sdk @openfeature/core`. Server and web providers
+are separate packages, and one does not work with the other SDK.
 
 ## Server SDK
 
@@ -41,14 +43,15 @@ and one does not work with the other SDK.
 ## Web SDK
 
 - Evaluation is synchronous: `client.getBooleanValue(key, default)`. No context argument.
-- `await OpenFeature.setContext(context)` triggers reconciliation. `setProvider` accepts initial
-  context as a second argument, which avoids a second fetch at startup.
+- `await OpenFeature.setContext(context)` triggers reconciliation. `setProvider` and
+  `setProviderAndWait` accept initial context after the provider, `(provider, context)` or
+  `(domain, provider, context)`, which avoids a second fetch at startup.
 - Domain-scoped context: `OpenFeature.setContext(domain, context)`.
 
 ## React SDK
 
-- Import everything from `@openfeature/react-sdk`. Mixing imports from the web SDK or core can
-  produce duplicate singletons.
+- Import everything from `@openfeature/react-sdk`, which re-exports the web SDK. The React SDK
+  docs advise against importing from `@openfeature/web-sdk` or `@openfeature/core` directly.
 - Register the provider outside the component tree, then wrap the app in `<OpenFeatureProvider>`.
   A `domain` prop scopes a subtree to a domain.
 - `useFlag(key, default)` returns details-style output; typed variants such as
@@ -63,12 +66,14 @@ and one does not work with the other SDK.
 
 Strategy and the cases worth covering are in the `openfeature` skill's testing reference.
 
-- Use the SDK's in-memory provider (`InMemoryProvider`; newer releases add
-  `TypedInMemoryProvider`), registered with `await OpenFeature.setProviderAndWait(provider)`.
+- Use the SDK's `TypedInMemoryProvider` (the older `InMemoryProvider` is deprecated), registered
+  with `await OpenFeature.setProviderAndWait(provider)`. Declare the flags `as const` so
+  `defaultVariant` is type-checked against the variants.
   Don't hand-roll a stub or `jest.fn()` `Client`: it skips context merging, hooks, and error
   handling. Stubbing your own per-flag accessor is fine.
-- Flags are `{ variants, defaultVariant, disabled }` per key. `provider.putConfiguration(flags)`
-  swaps the set mid-test and emits `ConfigurationChanged`.
+- Flags are `{ variants, defaultVariant, disabled, contextEvaluator? }` per key.
+  `provider.putConfiguration(flags)` swaps the set mid-test and emits `ConfigurationChanged`;
+  it's async on the web SDK, so await it there.
 - Cover the default path: evaluate a key the provider doesn't define. The call returns the
   code default with `FLAG_NOT_FOUND` in the details, and doesn't throw.
 - Reset between tests with the clear functions, since `close()` doesn't reset state:

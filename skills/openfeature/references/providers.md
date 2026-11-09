@@ -23,14 +23,19 @@ common.
 | Variant | Behavior | Use when |
 |---|---|---|
 | Non-blocking set | Returns immediately. Initialization continues in the background. | Startup must not block on the flag system. Pair with a `PROVIDER_READY` handler. |
-| Set and wait | Blocks or awaits until initialization ends. Surfaces an initialization failure as an error or rejection. | First evaluations must reflect real flag values. |
+| Set and wait | Blocks or awaits until initialization ends. Usually surfaces an initialization failure as an error or rejection; .NET only sets `ERROR` status and emits `PROVIDER_ERROR`. | First evaluations must reflect real flag values. |
 
-Before readiness the provider reports an error, normally `PROVIDER_NOT_READY`, and the client
-returns the default value (requirements 2.2.7 and 1.4.10). The provider owns that behavior, so a
-provider that bootstraps from a cache or local file can return real values earlier.
+Before readiness the client returns the default with `PROVIDER_NOT_READY`, and after a fatal
+error with `PROVIDER_FATAL`. In most SDKs, server and client alike (JavaScript, Java, Go, Python,
+.NET, Ruby, Kotlin), the client skips the provider entirely in those states, as appendix A
+describes, even though requirement 2.2.7 frames the code as the provider's to return. So a
+provider that bootstraps from a cache or local file serves real values sooner only by finishing
+initialization sooner. Swift leaves status to the provider, which may serve cached values before
+it reports ready.
 
-Decide what an initialization failure means for the application. Evaluations still return
-defaults when the provider is in `ERROR`, so most applications log the failure and continue.
+Decide what an initialization failure means for the application. In `ERROR` the SDK still calls
+the provider, which typically fails and returns defaults, so most applications log the failure
+and continue.
 A provider that reports `PROVIDER_FATAL` does not recover without a restart or replacement.
 
 ## Domains
@@ -41,8 +46,9 @@ provider, use the default provider. Typical uses are separate flag systems per t
 and a migration where one module moves to a new provider first. Older SDK versions call these
 named clients.
 
-Provider instances generally should not be bound to more than one domain. The specification lets
-a provider declare itself domain-scoped, in which case the SDK rejects a second binding.
+One provider instance can back several domains; it is initialized once and shut down when its
+last binding is removed. A provider that keeps per-domain state can declare itself domain-scoped
+(requirement 2.4.3), and SDKs that implement this (JavaScript, Java) reject a second binding.
 
 ## Multi-provider
 
@@ -58,7 +64,8 @@ the old one once it is no longer in use. Existing clients, hooks, and event hand
 ## Isolated API instances
 
 The specification defines an experimental factory for API instances with fully separate state,
-intended for micro-frontends and similar hosts. Application code should use the global singleton
+intended for micro-frontends, dependency-injection containers, multi-module servers, and parallel
+tests. Only some SDKs implement it (Go, Java, .NET). Application code should use the global singleton
 unless that isolation is the explicit goal.
 
 ## Recommended practice

@@ -14,7 +14,8 @@ custom attributes (boolean, string, number, datetime, or nested structure).
 | `before` hooks | Hook return value | Enrichment shared across call sites. | Yes | No |
 
 Merge order is API, transaction, client, invocation, `before` hooks. Later levels overwrite
-earlier levels per key. The merge is shallow.
+earlier levels per top-level key. The merge is shallow for evaluation; Java's `track` merges
+nested structures recursively.
 
 ## Targeting key
 
