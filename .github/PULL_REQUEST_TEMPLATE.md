@@ -13,11 +13,11 @@
 
 **Models (frontier and small) and harness:**
 
-| Arm | Model | Cases x reps | Pass | Fail | Avg tokens |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Skill withheld | | | | | |
-| Skill on `main` (existing skills only) | | | | | |
-| Proposed skill | | | | | |
+| Arm | Model | Cases x reps | Pass | Fail | Pass rate | Avg tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Skill withheld | | | | | | |
+| Skill on `main` (existing skills only) | | | | | | |
+| Proposed skill | | | | | | |
 
 **What differed:**
 

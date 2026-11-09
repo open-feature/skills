@@ -86,6 +86,11 @@ and the fetch tables get exercised. The grader stays offline. Results then depen
 site, so report the run date. Report a change to fetch tables or fetch instructions with an
 `--allow-docs` run.
 
+`--agent opencode` runs the same arms through [opencode](https://opencode.ai), for models outside
+Claude, with `--model <provider>/<model>` (for example `github-copilot/gpt-6-luna`). Each session
+gets an empty config directory, so global rules, skills, and MCP servers stay out. Grading still
+uses Claude.
+
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;
 hold the same conditions across arms.
 
