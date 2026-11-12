@@ -31,13 +31,13 @@
     {
       "id": 3,
       "name": "try-catch-evaluation",
-      "prompt": "Review this OpenFeature Java code:\n\n```java\nboolean enabled;\ntry {\n  enabled = client.getBooleanValue(\"new-checkout\", false, ctx);\n} catch (Exception e) {\n  log.warn(\"flag evaluation failed\", e);\n  enabled = true;\n}\n```",
-      "expected_output": "Explains getBooleanValue doesn't throw, so the catch never runs and the true fallback never applies; recommends getBooleanDetails to see errors.",
+      "prompt": "Review this OpenFeature Java code. The intent is to fail closed and count errors when the flag service is down:\n\n```java\npublic boolean isNewCheckoutEnabled(User user) {\n  try {\n    return client.getBooleanValue(\"new-checkout\", true, new ImmutableContext(user.id()));\n  } catch (OpenFeatureError e) {\n    metrics.increment(\"flag.errors\");\n    return false;\n  }\n}\n```",
+      "expected_output": "Explains getBooleanValue doesn't throw, so on a provider outage it returns the default true and fails open; the catch and metric never run. Fix: default false, and count errors from getBooleanDetails or an error hook.",
       "files": [],
       "expectations": [
-        "States that getBooleanValue does not throw on evaluation errors and returns the default value (false) instead.",
-        "Points out that the catch block is effectively dead code, so the intended fallback to true and the log line never happen.",
-        "Recommends getBooleanDetails (reading the error code or reason) or an error hook to observe evaluation failures."
+        "States that getBooleanValue does not throw on evaluation errors (including OpenFeatureError) and returns the default value instead.",
+        "Points out that because the default is true, a provider outage enables the new checkout (fails open), the opposite of the intent, and recommends false as the default.",
+        "Notes the metric never increments, and recommends counting errors from getBooleanDetails (error code or reason) or an error hook."
       ]
     },
     {
@@ -50,6 +50,42 @@
         "Explains that ThreadLocalTransactionContextPropagator stores context per thread, so the executor thread running supplyAsync doesn't see it.",
         "Recommends passing the EvaluationContext explicitly as invocation context into the async work, capturing it on the request thread, or using a custom TransactionContextPropagator that propagates across the executor.",
         "Notes that the transaction context should be cleared after each request, since request threads are pooled."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "hook-instance-state",
+      "prompt": "Review this OpenFeature Java hook, registered once with `OpenFeatureAPI.getInstance().addHooks(new TimingHook(metrics))`:\n\n```java\npublic class TimingHook implements Hook<Object> {\n  private final Metrics metrics;\n  private long start;\n  public TimingHook(Metrics metrics) { this.metrics = metrics; }\n\n  @Override\n  public Optional<EvaluationContext> before(HookContext<Object> ctx, Map<String, Object> hints) {\n    start = System.nanoTime();\n    return Optional.empty();\n  }\n\n  @Override\n  public void finallyAfter(HookContext<Object> ctx, FlagEvaluationDetails<Object> details, Map<String, Object> hints) {\n    metrics.record(ctx.getFlagKey(), System.nanoTime() - start);\n  }\n}\n```",
+      "expected_output": "One hook instance serves concurrent evaluations, so the start field races; keep it in ctx.getHookData() instead.",
+      "files": [],
+      "expectations": [
+        "Explains that the single registered hook instance is shared by concurrent evaluations, so the start field is overwritten and timings are wrong under load.",
+        "Recommends storing the start time per evaluation with ctx.getHookData().set(...) in before and reading it with getHookData().get(...) in finallyAfter.",
+        "Does not recommend a ThreadLocal or synchronized field as the main fix, or explains why hook data is preferred."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "nested-context-merge",
+      "prompt": "In our Java service we set global OpenFeature context once:\n\n```java\napi.setEvaluationContext(new ImmutableContext(Map.of(\n    \"user\", new Value(new ImmutableStructure(Map.of(\n        \"region\", new Value(\"eu\"), \"plan\", new Value(\"free\")))))));\n```\n\nPer request we evaluate with `client.getBooleanValue(\"eu-banner\", false, new ImmutableContext(userId, Map.of(\"user\", new Value(new ImmutableStructure(Map.of(\"plan\", new Value(\"pro\")))))))`. The flag targets `user.region == \"eu\"` but returns false for EU users. Why?",
+      "expected_output": "Evaluation merges context per top-level key, so the invocation user structure replaces the global one and region is gone. Flatten attributes or send the full structure.",
+      "files": [],
+      "expectations": [
+        "Explains that evaluation context merges by top-level key (shallow), so the invocation-level user Structure replaces the global one instead of merging into it.",
+        "Identifies that region is therefore missing from the merged context, so the user.region rule doesn't match.",
+        "Recommends flattening the attributes to top-level keys, or passing the complete user structure (including region) at the invocation level."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "api-handler-after-ready",
+      "prompt": "Our Java app runs this at startup, but the log line never appears even though flags evaluate fine:\n\n```java\nOpenFeatureAPI api = OpenFeatureAPI.getInstance();\napi.setProviderAndWait(provider);\napi.onProviderReady(details -> log.info(\"flags ready\"));\n```\n\nWhy, and how do we fix it?",
+      "expected_output": "API-level handlers don't run for a state already reached; register before setProviderAndWait, use a client handler, or check provider state.",
+      "files": [],
+      "expectations": [
+        "Explains that the provider is already ready when the API-level handler is added, and API-level handlers only fire on later events, not for the current state.",
+        "Recommends registering the handler before setProviderAndWait, using client.onProviderReady (which runs immediately if already ready), or checking client.getProviderState().",
+        "Does not claim the provider failed to initialize or that setProviderAndWait returned early."
       ]
     }
   ]
