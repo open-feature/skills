@@ -1,0 +1,70 @@
+{
+  "skill_name": "openfeature-ruby",
+  "evals": [
+    {
+      "id": 1,
+      "name": "rack-transaction-context",
+      "prompt": "Our Rails app runs on Puma and uses the openfeature-sdk gem (`require \"open_feature/sdk\"`). Add Rack middleware so every flag evaluation during a request uses the signed-in user's ID as the targeting key, without passing evaluation_context: at each call site.",
+      "expected_output": "Registers ThreadLocalTransactionContextPropagator once, sets transaction context in middleware, and clears it in ensure.",
+      "files": [],
+      "expectations": [
+        "Registers a transaction context propagator, such as OpenFeature::SDK.set_transaction_context_propagator(OpenFeature::SDK::ThreadLocalTransactionContextPropagator.new), once at boot rather than per request.",
+        "Sets the context in middleware with OpenFeature::SDK.set_transaction_context and an EvaluationContext whose targeting_key is the user ID.",
+        "Clears the transaction context after the request in an ensure block, for example set_transaction_context(nil), so a reused Puma thread does not carry the previous user's context.",
+        "Does not mutate the global API evaluation_context per request."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "nil-default-review",
+      "prompt": "Review this Ruby code using OpenFeature. We wrapped it in rescue because evaluation sometimes blows up in production:\n\n```ruby\ndef discount_rate(user)\n  ctx = OpenFeature::SDK::EvaluationContext.new(targeting_key: user.id)\n  FLAGS.fetch_float_value(flag_key: \"discount-rate\", default_value: user.discount, evaluation_context: ctx)\nrescue => e\n  Rails.logger.warn(e.message)\n  0.0\nend\n```\n\n`user.discount` is nil for most users and an Integer for some.",
+      "expected_output": "Identifies that a nil or Integer default raises ArgumentError before evaluation; fix the default type and drop the rescue.",
+      "files": [],
+      "expectations": [
+        "Identifies that the SDK raises ArgumentError when default_value is not a Float, so a nil or Integer user.discount is the cause of the exceptions.",
+        "Fixes the default so it is always a Float, for example user.discount&.to_f || 0.0, or uses fetch_number_value for Integer values.",
+        "States that flag-not-found, provider errors, and not-ready states return the default rather than raising, so the rescue is unnecessary once the default type is correct."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "rspec-in-memory",
+      "prompt": "Write RSpec specs for this class. It uses the openfeature-sdk gem.\n\n```ruby\nclass Pricing\n  def initialize(client = OpenFeature::SDK.build_client) = @client = client\n\n  def banner(user)\n    ctx = OpenFeature::SDK::EvaluationContext.new(targeting_key: user.id)\n    @client.fetch_string_value(flag_key: \"pricing-banner\", default_value: \"\", evaluation_context: ctx)\n  end\nend\n```\n\nCover a targeted user, other users, and the flag being missing.",
+      "expected_output": "Uses InMemoryProvider with a Flag and context_evaluator, set_provider_and_wait, and resets with shutdown.",
+      "files": [],
+      "expectations": [
+        "Uses OpenFeature::SDK::Provider::InMemoryProvider rather than a double or allow(...).to receive stub of the OpenFeature client.",
+        "Models targeting with InMemoryProvider::Flag and a context_evaluator, not by swapping providers per user.",
+        "Registers the provider with OpenFeature::SDK.set_provider_and_wait, or set_provider inside a configure block, before evaluating.",
+        "Covers the missing-flag case by expecting the default \"\" rather than an exception.",
+        "Resets SDK state between examples, for example OpenFeature::SDK.shutdown in an after hook."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "hook-timing-state",
+      "prompt": "Write an OpenFeature hook for our Ruby service (openfeature-sdk gem) that records how long each flag evaluation takes and logs it with the flag key and reason. Evaluations happen concurrently across Puma threads.",
+      "expected_output": "Includes Hooks::Hook, keyword-argument stages, stores the start time in hook_data_for(self), and reads it in finally.",
+      "files": [],
+      "expectations": [
+        "Defines the hook with include OpenFeature::SDK::Hooks::Hook and keyword-argument stage methods such as before(hook_context:, hints:).",
+        "Stores the start time with hook_context.hook_data_for(self) rather than an instance variable, thread-local, or the evaluation context.",
+        "Reads the elapsed time in finally (or after and error), using evaluation_details for the reason.",
+        "Does not mutate hook_context or its evaluation context in after or finally."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "boot-registration",
+      "prompt": "In a Rails initializer, register an OpenFeature provider (`<provider>` placeholder is fine) with the openfeature-sdk gem so the first requests see real flag values. If the provider fails to start, the app should boot anyway and log the failure.",
+      "expected_output": "Calls set_provider_and_wait and rescues ProviderInitializationError; no timeout keyword.",
+      "files": [],
+      "expectations": [
+        "Calls OpenFeature::SDK.set_provider_and_wait (or config.set_provider_and_wait) rather than set_provider.",
+        "Rescues OpenFeature::SDK::ProviderInitializationError specifically, and logs it, instead of a bare rescue.",
+        "Does not pass a timeout: argument to set_provider or set_provider_and_wait.",
+        "Builds the client once and reuses it rather than calling build_client per request."
+      ]
+    }
+  ]
+}

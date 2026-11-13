@@ -109,6 +109,7 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-swift` | Swift SDK for iOS, macOS, watchOS, and tvOS. |
 | `openfeature-kotlin` | Kotlin SDK for Android and Kotlin Multiplatform clients. |
 | `openfeature-java` | Java SDK. |
+| `openfeature-ruby` | Ruby SDK. |
 
 For other languages, apply this skill and fetch the SDK page listed below.
 

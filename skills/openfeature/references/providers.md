@@ -48,7 +48,7 @@ named clients.
 
 One provider instance can back several domains; it is initialized once and shut down when its
 last binding is removed. A provider that keeps per-domain state can declare itself domain-scoped
-(requirement 2.4.3), and SDKs that implement this (JavaScript, Java) reject a second binding.
+(requirement 2.4.3), and SDKs that implement this (JavaScript, Java, Ruby) reject a second binding.
 
 ## Multi-provider
 
@@ -65,7 +65,7 @@ the old one once it is no longer in use. Existing clients, hooks, and event hand
 
 The specification defines an experimental factory for API instances with fully separate state,
 intended for micro-frontends, dependency-injection containers, multi-module servers, and parallel
-tests. Only some SDKs implement it (Go, Java, .NET). Application code should use the global singleton
+tests. Only some SDKs implement it (Go, Java, .NET, Ruby). Application code should use the global singleton
 unless that isolation is the explicit goal.
 
 ## Recommended practice
