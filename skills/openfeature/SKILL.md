@@ -107,6 +107,7 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-go` | Go SDK. |
 | `openfeature-dotnet` | .NET SDK and OpenFeature.Hosting. |
 | `openfeature-swift` | Swift SDK for iOS, macOS, watchOS, and tvOS. |
+| `openfeature-kotlin` | Kotlin SDK for Android and Kotlin Multiplatform clients. |
 
 For other languages, apply this skill and fetch the SDK page listed below.
 

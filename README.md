@@ -40,6 +40,7 @@ Then install `openfeature` and the SDK skill for the language in use.
 | [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
 | [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
 | [`openfeature-swift`](skills/openfeature-swift/SKILL.md) | Swift SDK for iOS, macOS, watchOS, and tvOS. |
+| [`openfeature-kotlin`](skills/openfeature-kotlin/SKILL.md) | Kotlin SDK for Android and Kotlin Multiplatform clients. |
 
 ## Design
 

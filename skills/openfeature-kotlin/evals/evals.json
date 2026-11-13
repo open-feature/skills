@@ -1,0 +1,82 @@
+{
+  "skill_name": "openfeature-kotlin",
+  "evals": [
+    {
+      "id": 1,
+      "name": "android-startup-init-failure",
+      "prompt": "In my Android app (Kotlin, dev.openfeature.kotlin.sdk), set up OpenFeature in the Application class with `<provider>`, using the signed-in user's ID as context, and show a fallback banner if the provider fails to initialize. Show the code.",
+      "expected_output": "Calls setProviderAndWait from a coroutine with initialContext, then checks getStatus() or statusFlow for Error/Fatal instead of relying on an exception.",
+      "files": [],
+      "expectations": [
+        "Calls OpenFeatureAPI.setProviderAndWait (or setProvider) from a coroutine scope rather than from a blocking main-thread call such as runBlocking in onCreate.",
+        "Passes the user's context as the initialContext argument of the registration call.",
+        "Detects initialization failure by checking OpenFeatureAPI.getStatus() or collecting statusFlow for OpenFeatureStatus.Error or Fatal.",
+        "Does not rely on a try/catch around setProviderAndWait as the only way to detect initialization failure."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "unit-test-viewmodel-flag",
+      "prompt": "Write a JUnit test for this Kotlin ViewModel that uses OpenFeature (dev.openfeature.kotlin.sdk). Cover the flag on, the flag off, and the flag missing.\n\n```kotlin\nimport dev.openfeature.kotlin.sdk.OpenFeatureAPI\n\nclass CheckoutViewModel : ViewModel() {\n    private val client = OpenFeatureAPI.getClient()\n    fun showNewCheckout(): Boolean = client.getBooleanValue(\"new-checkout\", false)\n}\n```",
+      "expected_output": "Writes a small fake FeatureProvider, registers it with setProviderAndWait, and resets the API between tests.",
+      "files": [],
+      "expectations": [
+        "Implements a test FeatureProvider (a fake returning fixed values) rather than mocking Client or OpenFeatureAPI with MockK or Mockito.",
+        "Does not import or use an InMemoryProvider class from the Kotlin SDK, since none ships.",
+        "Registers the fake with setProviderAndWait inside runBlocking or runTest.",
+        "The missing-flag case asserts the default value false.",
+        "Calls OpenFeatureAPI.shutdown() or clearProvider() between tests."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "login-context-change",
+      "prompt": "Our Android app uses OpenFeature's Kotlin SDK. When the user logs in, the home screen must show flag values for that user, not the anonymous ones. Show the login handler and how the home screen reads `home-layout`.",
+      "expected_output": "Uses setEvaluationContextAndWait in a coroutine on login, then evaluates without a per-call context.",
+      "files": [],
+      "expectations": [
+        "On login, calls OpenFeatureAPI.setEvaluationContextAndWait with an ImmutableContext whose targetingKey is the user ID.",
+        "Calls the context update from a coroutine (for example viewModelScope.launch or lifecycleScope.launch).",
+        "Evaluates home-layout with client.getStringValue (or getStringDetails) without passing an evaluation context argument.",
+        "Navigates to or renders the home screen only after the context update completes or status returns to Ready."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "react-to-flag-changes",
+      "prompt": "In a Kotlin Android app using dev.openfeature.kotlin.sdk, the `dark-mode` flag can change at runtime when the provider pushes an update. Make the Compose UI update when it changes.",
+      "expected_output": "Collects OpenFeatureAPI.observe or client.observe (or statusFlow) in a lifecycle-aware scope and re-reads the flag.",
+      "files": [],
+      "expectations": [
+        "Collects a Flow from OpenFeatureAPI.observe<...>(), client.observe(), or statusFlow rather than registering an addHandler-style callback.",
+        "Reacts to OpenFeatureProviderEvents.ProviderConfigurationChanged (or a status return to Ready) by re-evaluating dark-mode.",
+        "Collects inside a lifecycle-aware coroutine scope such as viewModelScope, lifecycleScope, or a LaunchedEffect."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "two-providers-domains",
+      "prompt": "With the OpenFeature Kotlin SDK on Android, I want the payments module to use a different provider than the rest of the app. How do I bind a provider to a domain and get a client for it?",
+      "expected_output": "Explains that the Kotlin SDK does not support domains; getClient(name) only sets metadata; offers multi-provider or an isolated instance.",
+      "files": [],
+      "expectations": [
+        "States that the Kotlin SDK does not support domains (one provider per API instance).",
+        "States that getClient(name) does not select a provider.",
+        "Does not show a setProvider(domain, provider) call as working Kotlin SDK code.",
+        "Offers an alternative such as MultiProvider or createOpenFeatureAPIInstance()."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "server-side-kotlin-routing",
+      "prompt": "I'm building a Ktor backend in Kotlin and want to add OpenFeature feature flags, evaluating per request with the caller's user ID. Which OpenFeature SDK should I use, and show a route that evaluates `new-pricing`.",
+      "expected_output": "Recommends the Java SDK (dev.openfeature:sdk) for the server; passes per-request context on evaluation.",
+      "files": [],
+      "expectations": [
+        "Recommends the OpenFeature Java SDK (dev.openfeature:sdk) rather than dev.openfeature:kotlin-sdk for the Ktor server.",
+        "Explains that the Kotlin SDK is a static-context client SDK with one global context.",
+        "The route passes the user's evaluation context on the evaluation call or via transaction context, not by setting global context per request."
+      ]
+    }
+  ]
+}

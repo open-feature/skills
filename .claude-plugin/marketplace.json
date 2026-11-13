@@ -32,6 +32,11 @@
       "name": "openfeature-swift",
       "source": "./skills/openfeature-swift",
       "description": "OpenFeature in Swift for iOS and macOS: registration and readiness, global context, Combine events in SwiftUI, InMemoryProvider tests."
+    },
+    {
+      "name": "openfeature-kotlin",
+      "source": "./skills/openfeature-kotlin",
+      "description": "OpenFeature in Kotlin for Android and Kotlin Multiplatform: coroutine registration, status flows, global context reconciliation, events, test providers."
     }
   ]
 }
