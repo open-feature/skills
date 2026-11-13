@@ -52,6 +52,11 @@
       "name": "openfeature-python",
       "source": "./skills/openfeature-python",
       "description": "OpenFeature in Python: registration, sync and async evaluation, contextvars transaction context, in-memory provider tests."
+    },
+    {
+      "name": "openfeature-dart",
+      "source": "./skills/openfeature-dart",
+      "description": "OpenFeature in Dart and Flutter: server SDK and client SDK, required defaults, zone-based transaction context, in-memory provider."
     }
   ]
 }

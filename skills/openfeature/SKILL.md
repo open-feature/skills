@@ -111,6 +111,7 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-java` | Java SDK. |
 | `openfeature-ruby` | Ruby SDK. |
 | `openfeature-python` | Python SDK. |
+| `openfeature-dart` | Dart server SDK and Flutter client SDK. |
 
 For other languages, apply this skill and fetch the SDK page listed below.
 

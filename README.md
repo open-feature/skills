@@ -44,6 +44,7 @@ Then install `openfeature` and the SDK skill for the language in use.
 | [`openfeature-java`](skills/openfeature-java/SKILL.md) | Java SDK. |
 | [`openfeature-ruby`](skills/openfeature-ruby/SKILL.md) | Ruby SDK. |
 | [`openfeature-python`](skills/openfeature-python/SKILL.md) | Python SDK. |
+| [`openfeature-dart`](skills/openfeature-dart/SKILL.md) | Dart and Flutter: server SDK and client SDK. |
 
 ## Design
 
