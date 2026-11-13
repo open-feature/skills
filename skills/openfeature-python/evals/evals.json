@@ -1,0 +1,56 @@
+{
+  "skill_name": "openfeature-python",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pytest-flagged-function",
+      "prompt": "Write pytest tests for this function, which uses the OpenFeature Python SDK (openfeature-sdk 0.10):\n\n```python\nfrom openfeature import api\n\ndef checkout_label() -> str:\n    client = api.get_client()\n    return \"New checkout\" if client.get_boolean_value(\"new-checkout\", False) else \"Checkout\"\n```",
+      "expected_output": "Uses InMemoryProvider registered with set_provider_and_wait in a fixture, resets with shutdown, and covers the missing-flag default.",
+      "files": [],
+      "expectations": [
+        "Uses the SDK's InMemoryProvider with InMemoryFlag definitions rather than mocking or patching the OpenFeature client.",
+        "Defines flags as InMemoryFlag(default_variant, variants), for example InMemoryFlag(\"on\", {\"on\": True, \"off\": False}).",
+        "Registers the provider with api.set_provider_and_wait, not api.set_provider, so the first evaluation does not race initialization.",
+        "Resets OpenFeature state between tests, for example api.shutdown() or api.clear_providers() in fixture teardown.",
+        "Includes a test where the flag is not defined and the function falls back to the default label."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "fastapi-transaction-context",
+      "prompt": "Add OpenFeature (Python SDK) to this FastAPI app so async endpoints can evaluate flags with the authenticated user's ID, which auth middleware puts on request.state.user_id, without passing an EvaluationContext at every call. Use a `<provider>` placeholder for the provider.",
+      "expected_output": "Registers ContextVarsTransactionContextPropagator, sets transaction context in HTTP middleware, uses _async evaluation, registers the provider and shuts down in the lifespan.",
+      "files": [],
+      "expectations": [
+        "Registers ContextVarsTransactionContextPropagator with api.set_transaction_context_propagator.",
+        "Calls api.set_transaction_context with targeting_key set to the user ID in HTTP middleware.",
+        "Evaluates flags in async endpoints with the _async methods, such as get_boolean_value_async.",
+        "Registers the provider at application startup, for example in the lifespan, not inside a request handler.",
+        "Calls api.shutdown() on application shutdown."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "set-provider-race",
+      "prompt": "This CLI script always prints False, but the `new-path` flag is enabled in our flag system. Why?\n\n```python\nfrom openfeature import api\nfrom acme_flags import AcmeProvider  # our provider\n\napi.set_provider(AcmeProvider(sdk_key=KEY))\nclient = api.get_client()\nprint(client.get_boolean_value(\"new-path\", False))\n```\n\nWe're on openfeature-sdk 0.10.",
+      "expected_output": "set_provider is non-blocking since 0.10; the evaluation runs before initialize finishes and returns the default with PROVIDER_NOT_READY. Use set_provider_and_wait.",
+      "files": [],
+      "expectations": [
+        "Explains that api.set_provider returns before the provider finishes initializing, so the evaluation runs before the provider is ready.",
+        "Recommends api.set_provider_and_wait.",
+        "Mentions that the details form (get_boolean_details) would show error_code PROVIDER_NOT_READY."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "flask-anonymous-context-leak",
+      "prompt": "Our Flask app (gunicorn, threaded workers) uses OpenFeature transaction context:\n\n```python\n@app.before_request\ndef flags_context():\n    if current_user.is_authenticated:\n        api.set_transaction_context(EvaluationContext(targeting_key=str(current_user.id)))\n```\n\nAnonymous visitors sometimes see features targeted at specific logged-in users. What's wrong?",
+      "expected_output": "Worker threads are reused and the contextvar keeps the previous request's context; set transaction context on every request, with an empty context for anonymous users.",
+      "files": [],
+      "expectations": [
+        "Explains that a worker thread handles many requests and the transaction context set by an earlier request is still present when an anonymous request skips setting it.",
+        "Recommends setting transaction context on every request, using an empty EvaluationContext() or anonymous context when there is no user."
+      ]
+    }
+  ]
+}

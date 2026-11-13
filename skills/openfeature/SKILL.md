@@ -110,6 +110,7 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-kotlin` | Kotlin SDK for Android and Kotlin Multiplatform clients. |
 | `openfeature-java` | Java SDK. |
 | `openfeature-ruby` | Ruby SDK. |
+| `openfeature-python` | Python SDK. |
 
 For other languages, apply this skill and fetch the SDK page listed below.
 
