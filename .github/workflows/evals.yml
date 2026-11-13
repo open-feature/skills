@@ -87,7 +87,7 @@ jobs:
       - name: Run evals
         if: env.RUN == 'true'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
           MODEL: ${{ matrix.model }}
         run: |
           # SKILL_ARGS is a list of flags built above from directory names.
