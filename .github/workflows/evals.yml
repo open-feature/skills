@@ -2,11 +2,13 @@ name: Evals
 
 # Runs bin/run-evals.py on GitHub Copilot, billed to the organization through the built-in token.
 # A maintainer starts a run by adding the run-evals label to a pull request, and the evals
-# environment's required reviewers approve it before any request is made. To run again, remove
-# and re-add the label.
+# environment's required reviewers approve it before any request is made. Create that environment
+# with required reviewers first: a job naming an environment that does not exist creates it
+# unprotected. To run again, remove and re-add the label.
 #
 # pull_request_target runs this file and the harness from the base branch. Only skills/ comes from
-# the pull request, and it is read as data: agents get read-only tools and no shell.
+# the pull request, at the commit that was labeled, and it is read as data: agents get read-only
+# tools, no shell, and no files outside their project.
 
 on:
   pull_request_target:
@@ -36,10 +38,11 @@ jobs:
       copilot-requests: write
     strategy:
       fail-fast: false
-      # One model at a time keeps usage predictable; cover a small and a frontier model.
+      # One model at a time keeps usage predictable. Cover small and frontier Claude models plus
+      # the latest small OpenAI models.
       max-parallel: 1
       matrix:
-        model: [claude-haiku-5.5, claude-sonnet-5.5]
+        model: [claude-haiku-5.5, claude-sonnet-5.5, gpt-6-luna, gpt-6.1-terra]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -51,14 +54,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
         run: |
+          # Use the commit that was labeled, not whatever was pushed after it.
           git fetch --no-tags "https://github.com/$REPO" "pull/$PR/head"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "::error::The pull request changed after it was labeled; re-add the label."
+            exit 1
+          fi
           rm -rf skills
-          git checkout FETCH_HEAD -- skills
+          git checkout "$HEAD_SHA" -- skills
           git reset -q
+          # A symlink would copy files from outside the checkout, such as /proc/self/environ.
+          if [ -n "$(find skills ! -type f ! -type d)" ]; then
+            echo "::error::skills/ may only contain regular files and directories."
+            exit 1
+          fi
           changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' \
-            | sed -n 's|^skills/\([^/]*\)/.*|\1|p' | sort -u)
+            | sed -n 's|^skills/\([a-z0-9-]*\)/.*|\1|p' | sort -u)
           args=""
           for s in $changed; do [ -f "skills/$s/evals/evals.json" ] && args="$args --skill $s"; done
           echo "SKILL_ARGS=$args" >> "$GITHUB_ENV"
@@ -75,7 +89,10 @@ jobs:
           SKILLS: ${{ inputs.skills }}
         run: |
           args=""
-          for s in $SKILLS; do args="$args --skill $s"; done
+          for s in $SKILLS; do
+            case "$s" in *[!a-z0-9-]*) echo "::error::Invalid skill name: $s"; exit 1 ;; esac
+            args="$args --skill $s"
+          done
           echo "SKILL_ARGS=$args" >> "$GITHUB_ENV"
           echo "BASELINE_REF=origin/main" >> "$GITHUB_ENV"
           echo "RUN=true" >> "$GITHUB_ENV"
