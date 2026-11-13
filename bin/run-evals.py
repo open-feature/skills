@@ -419,6 +419,11 @@ def main() -> int:
               f"# Eval results: {args.model} ({args.agent}), {args.reps} reps, "
               f"graded by {args.grader_model} ({args.grader_agent}), "
               f"web {'openfeature.dev only' if args.allow_docs else 'off'}, {time.strftime('%Y-%m-%d')}")
+    # bin/eval-report.py reads this to build the PR template's results table.
+    (out_root / "results.json").write_text(json.dumps({
+        "model": args.model, "agent": args.agent, "grader_model": args.grader_model,
+        "grader_agent": args.grader_agent, "reps": args.reps, "allow_docs": args.allow_docs,
+        "date": time.strftime("%Y-%m-%d"), "runs": runs}, indent=2))
     if ref_dir:
         shutil.rmtree(ref_dir, ignore_errors=True)
     return 0

@@ -119,3 +119,51 @@ jobs:
           name: evals-${{ matrix.model }}
           path: local/skill-evals/
           if-no-files-found: ignore
+
+  # Posts the results table in the PR template's format. This job never runs agent code; it only
+  # reads the result files, so it is the only one with write access to the pull request.
+  report:
+    name: Eval results
+    needs: evals
+    if: always() && github.event_name == 'pull_request_target' && needs.evals.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: evals-*
+          path: results
+          merge-multiple: true
+
+      - name: Post or update the results comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAX_DROP: 5
+        run: |
+          [ -d results ] || exit 0
+          # Fails the job, after posting, when a model's pass rate drops more than MAX_DROP points
+          # below main. Three reps per arm still vary by a few points, hence the margin.
+          status=0
+          ./bin/eval-report.py --max-drop "$MAX_DROP" results > comment.md || status=$?
+          [ "$status" -le 2 ] && [ -s comment.md ] || exit 0
+          printf '\n[Workflow run and transcripts](%s)\n' "$RUN_URL" >> comment.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- run-evals -->"))) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file comment.md
+          fi
+          if [ "$status" -eq 2 ]; then
+            echo "::error::The proposed skills score more than $MAX_DROP points below main."
+            exit 1
+          fi
