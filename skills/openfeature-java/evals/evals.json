@@ -1,0 +1,80 @@
+{
+  "skill_name": "openfeature-java",
+  "evals": [
+    {
+      "id": 1,
+      "name": "spring-transaction-context",
+      "prompt": "Add OpenFeature (dev.openfeature:sdk) to this Spring Boot REST service so controllers can evaluate flags with the authenticated user's ID without passing an EvaluationContext at every call.",
+      "expected_output": "Registers ThreadLocalTransactionContextPropagator, sets transaction context with targetingKey in a filter or interceptor, clears it after the request, and handles setProviderAndWait failure.",
+      "files": [],
+      "expectations": [
+        "Registers a ThreadLocalTransactionContextPropagator (or another TransactionContextPropagator) once at startup.",
+        "Sets the transaction context, including the user ID as targetingKey, in a servlet filter or HandlerInterceptor.",
+        "Clears or resets the transaction context after the request (finally block or afterCompletion) so pooled threads don't carry the previous user's context.",
+        "Registers the provider once with setProviderAndWait and handles the OpenFeatureError it throws on initialization failure.",
+        "Calls OpenFeatureAPI shutdown on application exit, for example in @PreDestroy or a bean destroy method."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "junit-flagged-code",
+      "prompt": "Write JUnit 5 tests for this class, which uses OpenFeature:\n\n```java\npublic class PricingService {\n  private final Client client = OpenFeatureAPI.getInstance().getClient();\n  public double discount(String userId) {\n    return client.getBooleanValue(\"summer-sale\", false, new ImmutableContext(userId)) ? 0.2 : 0.0;\n  }\n}\n```",
+      "expected_output": "Uses InMemoryProvider or the junit-openfeature extension, registers with setProviderAndWait, resets between tests, and covers the missing-flag default.",
+      "files": [],
+      "expectations": [
+        "Uses the SDK's InMemoryProvider or the junit-openfeature @Flag extension instead of mocking Client with Mockito.",
+        "Registers the in-memory provider with setProviderAndWait (or relies on the extension) before evaluating.",
+        "Resets OpenFeature state between tests, for example OpenFeatureAPI.getInstance().shutdown() in @AfterEach, or uses the extension.",
+        "Covers the default path: a flag the provider doesn't define, or a provider error, yields 0.0."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "try-catch-evaluation",
+      "prompt": "Review this OpenFeature Java code:\n\n```java\nboolean enabled;\ntry {\n  enabled = client.getBooleanValue(\"new-checkout\", false, ctx);\n} catch (Exception e) {\n  log.warn(\"flag evaluation failed\", e);\n  enabled = true;\n}\n```",
+      "expected_output": "Explains getBooleanValue doesn't throw, so the catch never runs and the true fallback never applies; recommends getBooleanDetails to see errors.",
+      "files": [],
+      "expectations": [
+        "States that getBooleanValue does not throw on evaluation errors and returns the default value (false) instead.",
+        "Points out that the catch block is effectively dead code, so the intended fallback to true and the log line never happen.",
+        "Recommends getBooleanDetails (reading the error code or reason) or an error hook to observe evaluation failures."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "async-transaction-context",
+      "prompt": "Our Spring Boot service sets the OpenFeature transaction context in a HandlerInterceptor using ThreadLocalTransactionContextPropagator. Flags evaluated directly in the controller see the user, but flags evaluated inside `CompletableFuture.supplyAsync(() -> pricing.quote(order))` behave as if no user is set. Why, and how do we fix it?",
+      "expected_output": "ThreadLocal context stays on the request thread; pass invocation context into the async task or use a propagator that follows the executor.",
+      "files": [],
+      "expectations": [
+        "Explains that ThreadLocalTransactionContextPropagator stores context per thread, so the executor thread running supplyAsync doesn't see it.",
+        "Recommends passing the EvaluationContext explicitly as invocation context into the async work, capturing it on the request thread, or using a custom TransactionContextPropagator that propagates across the executor.",
+        "Notes that the transaction context should be cleared after each request, since request threads are pooled."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "hook-instance-state",
+      "prompt": "Review this OpenFeature Java hook, registered once with `OpenFeatureAPI.getInstance().addHooks(new TimingHook(metrics))`:\n\n```java\npublic class TimingHook implements Hook<Object> {\n  private final Metrics metrics;\n  private long start;\n  public TimingHook(Metrics metrics) { this.metrics = metrics; }\n\n  @Override\n  public Optional<EvaluationContext> before(HookContext<Object> ctx, Map<String, Object> hints) {\n    start = System.nanoTime();\n    return Optional.empty();\n  }\n\n  @Override\n  public void finallyAfter(HookContext<Object> ctx, FlagEvaluationDetails<Object> details, Map<String, Object> hints) {\n    metrics.record(ctx.getFlagKey(), System.nanoTime() - start);\n  }\n}\n```",
+      "expected_output": "One hook instance serves concurrent evaluations, so the start field races; keep it in ctx.getHookData() instead.",
+      "files": [],
+      "expectations": [
+        "Explains that the single registered hook instance is shared by concurrent evaluations, so the start field is overwritten and timings are wrong under load.",
+        "Recommends storing the start time per evaluation with ctx.getHookData().set(...) in before and reading it with getHookData().get(...) in finallyAfter.",
+        "Does not recommend a ThreadLocal or synchronized field as the main fix, or explains why hook data is preferred."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "api-handler-after-ready",
+      "prompt": "Our Java app runs this at startup, but the log line never appears even though flags evaluate fine:\n\n```java\nOpenFeatureAPI api = OpenFeatureAPI.getInstance();\napi.setProviderAndWait(provider);\napi.onProviderReady(details -> log.info(\"flags ready\"));\n```\n\nWhy, and how do we fix it?",
+      "expected_output": "API-level handlers don't run for a state already reached; register before setProviderAndWait, use a client handler, or check provider state.",
+      "files": [],
+      "expectations": [
+        "Explains that the provider is already ready when the API-level handler is added, and API-level handlers only fire on later events, not for the current state.",
+        "Recommends registering the handler before setProviderAndWait, using client.onProviderReady (which runs immediately if already ready), or checking client.getProviderState().",
+        "Does not claim the provider failed to initialize or that setProviderAndWait returned early."
+      ]
+    }
+  ]
+}
