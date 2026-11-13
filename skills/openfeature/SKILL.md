@@ -106,6 +106,7 @@ answers: do not name or recommend specific vendors, and point to the
 | `openfeature-js` | Node.js server SDK, web SDK, React SDK. |
 | `openfeature-go` | Go SDK. |
 | `openfeature-dotnet` | .NET SDK and OpenFeature.Hosting. |
+| `openfeature-swift` | Swift SDK for iOS, macOS, watchOS, and tvOS. |
 
 For other languages, apply this skill and fetch the SDK page listed below.
 

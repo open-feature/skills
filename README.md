@@ -39,6 +39,7 @@ Then install `openfeature` and the SDK skill for the language in use.
 | [`openfeature-js`](skills/openfeature-js/SKILL.md) | JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK. |
 | [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
 | [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
+| [`openfeature-swift`](skills/openfeature-swift/SKILL.md) | Swift SDK for iOS, macOS, watchOS, and tvOS. |
 
 ## Design
 
