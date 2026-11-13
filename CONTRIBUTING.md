@@ -95,7 +95,7 @@ uses Claude.
 and `--grader-agent copilot` grades with it too, so no Anthropic login is needed. Maintainers can
 run the same evals in CI: adding the `run-evals` label to a pull request starts
 `.github/workflows/evals.yml` once a reviewer of the `evals` environment approves it. It runs the
-changed skills' evals on a small and a frontier model, billed to the organization's Copilot, and
+changed skills' evals on Claude Haiku and Sonnet and GPT-6 Luna and GPT-6.1 Terra, billed to the organization's Copilot, and
 posts the summary to the run page.
 
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;

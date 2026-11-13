@@ -179,12 +179,13 @@ def run_opencode(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
 
 def copilot(prompt: str, model: str, cwd: Path, tools: list[str], allow_docs: bool = False) -> list[dict]:
     # Only the listed tools exist for the model, and only they run without approval. File
-    # access is limited to the project, and URLs outside --allow-url are refused headless.
+    # access is limited to the project (not the rest of the temp directory, which holds the
+    # other runs), and URLs outside --allow-url are refused headless.
     if allow_docs:
         tools = [*tools, "web_fetch"]
     cmd = ["copilot", "-p", prompt, "--model", model, "--output-format", "json", "--no-ask-user",
            "--no-custom-instructions", "--disable-builtin-mcps", "--no-auto-update", "--no-remote",
-           f"--available-tools={','.join(tools)}", *[f"--allow-tool={t}" for t in tools]]
+           "--disallow-temp-dir", f"--available-tools={','.join(tools)}", *[f"--allow-tool={t}" for t in tools]]
     if allow_docs:
         cmd.append("--allow-url=https://openfeature.dev")
     env = dict(os.environ)
@@ -195,14 +196,18 @@ def copilot(prompt: str, model: str, cwd: Path, tools: list[str], allow_docs: bo
     with tempfile.TemporaryDirectory() as home:
         # An empty COPILOT_HOME keeps the user's config, skills, and MCP servers out.
         env["COPILOT_HOME"] = home
+        # The JSON stream reports no input tokens; the OpenTelemetry spans do.
+        otel = Path(home) / "otel.jsonl"
+        env["COPILOT_OTEL_FILE_EXPORTER_PATH"] = str(otel)
         wait_for_start_slot()
         try:
             out = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
                                  stdin=subprocess.DEVNULL, timeout=600).stdout
         except subprocess.TimeoutExpired:
             out = ""
+        spans = otel.read_text().splitlines() if otel.exists() else []
     events = []
-    for line in out.splitlines():
+    for line in out.splitlines() + spans:
         try:
             events.append(json.loads(line))
         except json.JSONDecodeError:
@@ -226,18 +231,22 @@ def run_copilot(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
     done = {d.get("toolCallId") for d in data("tool.execution_complete") if d.get("success")}
     tools = [(d.get("toolName", ""), d.get("arguments") or {}) for d in data("tool.execution_start")
              if d.get("toolCallId") in done]
-    usage = data("assistant.usage")
+    usage = [e.get("attributes", {}) for e in events
+             if e.get("attributes", {}).get("gen_ai.operation.name") == "invoke_agent"]
     errors = [d.get("message", "") for d in data("session.error")]
     answer = copilot_answer(events)
     return {
         "answer": answer,
         "error": bool(errors) or not answer,
         "error_message": "; ".join(errors) or ("" if answer else "no response"),
-        "skills": {d.get("name", "") for d in data("skill.invoked")},
+        # The JSON stream has no skill.invoked event; the skill tool's argument names the skill.
+        "skills": {i.get("skill", "") for n, i in tools if n == "skill"},
         "reads": {i.get("path", "") for n, i in tools if n == "view"},
         "fetches": {i.get("url", "") for n, i in tools if n == "web_fetch"},
-        "tokens": sum(u.get("inputTokens", 0) + u.get("outputTokens", 0) for u in usage),
-        "output_tokens": sum(u.get("outputTokens", 0) for u in usage),
+        # Input tokens include cache reads, as in OpenAI usage.
+        "tokens": sum(u.get("gen_ai.usage.input_tokens", 0) + u.get("gen_ai.usage.output_tokens", 0)
+                      for u in usage),
+        "output_tokens": sum(u.get("gen_ai.usage.output_tokens", 0) for u in usage),
         "cost_usd": 0,
         "duration_s": round(duration, 1),
     }
@@ -261,6 +270,9 @@ def install_skills(project: Path, source: Path, agent: str) -> None:
     dest.mkdir(parents=True)
     for skill in (source / "skills").iterdir():
         if (skill / "SKILL.md").exists():
+            # copytree follows symlinks, which would copy files from outside the repository.
+            if any(p.is_symlink() for p in skill.rglob("*")):
+                raise SystemExit(f"{skill} contains a symlink")
             shutil.copytree(skill, dest / skill.name, ignore=shutil.ignore_patterns("evals"))
 
 
