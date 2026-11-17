@@ -36,15 +36,15 @@ Then install `openfeature` and the SDK skill for the language in use.
 | Skill | Description |
 |---|---|
 | [`openfeature`](skills/openfeature/SKILL.md) | Core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing. |
-| [`openfeature-js`](skills/openfeature-js/SKILL.md) | JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK. |
-| [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
-| [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
-| [`openfeature-swift`](skills/openfeature-swift/SKILL.md) | Swift SDK for iOS, macOS, watchOS, and tvOS. |
-| [`openfeature-kotlin`](skills/openfeature-kotlin/SKILL.md) | Kotlin SDK for Android and Kotlin Multiplatform clients. |
-| [`openfeature-java`](skills/openfeature-java/SKILL.md) | Java SDK. |
-| [`openfeature-ruby`](skills/openfeature-ruby/SKILL.md) | Ruby SDK. |
-| [`openfeature-python`](skills/openfeature-python/SKILL.md) | Python SDK. |
 | [`openfeature-dart`](skills/openfeature-dart/SKILL.md) | Dart and Flutter: server SDK and client SDK. |
+| [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
+| [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
+| [`openfeature-java`](skills/openfeature-java/SKILL.md) | Java SDK. |
+| [`openfeature-js`](skills/openfeature-js/SKILL.md) | JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK. |
+| [`openfeature-kotlin`](skills/openfeature-kotlin/SKILL.md) | Kotlin SDK for Android and Kotlin Multiplatform clients. |
+| [`openfeature-python`](skills/openfeature-python/SKILL.md) | Python SDK. |
+| [`openfeature-ruby`](skills/openfeature-ruby/SKILL.md) | Ruby SDK. |
+| [`openfeature-swift`](skills/openfeature-swift/SKILL.md) | Swift SDK for iOS, macOS, watchOS, and tvOS. |
 
 ## Design
 

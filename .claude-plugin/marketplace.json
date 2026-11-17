@@ -14,14 +14,9 @@
       "description": "OpenFeature core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing."
     },
     {
-      "name": "openfeature-js",
-      "source": "./skills/openfeature-js",
-      "description": "OpenFeature in JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK."
-    },
-    {
-      "name": "openfeature-go",
-      "source": "./skills/openfeature-go",
-      "description": "OpenFeature in Go: registration, evaluation method families, context.Context transaction context, test provider."
+      "name": "openfeature-dart",
+      "source": "./skills/openfeature-dart",
+      "description": "OpenFeature in Dart and Flutter: server SDK and client SDK, required defaults, zone-based transaction context, in-memory provider."
     },
     {
       "name": "openfeature-dotnet",
@@ -29,14 +24,9 @@
       "description": "OpenFeature in .NET: provider status after SetProviderAsync, async evaluation, AsyncLocal transaction context, OpenFeature.Hosting DI, InMemoryProvider tests."
     },
     {
-      "name": "openfeature-swift",
-      "source": "./skills/openfeature-swift",
-      "description": "OpenFeature in Swift for iOS and macOS: registration and readiness, global context, Combine events in SwiftUI, InMemoryProvider tests."
-    },
-    {
-      "name": "openfeature-kotlin",
-      "source": "./skills/openfeature-kotlin",
-      "description": "OpenFeature in Kotlin for Android and Kotlin Multiplatform: coroutine registration, status flows, global context reconciliation, events, test providers."
+      "name": "openfeature-go",
+      "source": "./skills/openfeature-go",
+      "description": "OpenFeature in Go: registration, evaluation method families, context.Context transaction context, test provider."
     },
     {
       "name": "openfeature-java",
@@ -44,9 +34,14 @@
       "description": "OpenFeature in Java: registration, typed evaluation, ThreadLocal transaction context, hooks, events, in-memory provider, JUnit extension."
     },
     {
-      "name": "openfeature-ruby",
-      "source": "./skills/openfeature-ruby",
-      "description": "OpenFeature in Ruby: registration, keyword-argument evaluation, thread-local transaction context, hooks, in-memory provider testing."
+      "name": "openfeature-js",
+      "source": "./skills/openfeature-js",
+      "description": "OpenFeature in JavaScript and TypeScript: Node.js server SDK, web SDK, React SDK."
+    },
+    {
+      "name": "openfeature-kotlin",
+      "source": "./skills/openfeature-kotlin",
+      "description": "OpenFeature in Kotlin for Android and Kotlin Multiplatform: coroutine registration, status flows, global context reconciliation, events, test providers."
     },
     {
       "name": "openfeature-python",
@@ -54,9 +49,14 @@
       "description": "OpenFeature in Python: registration, sync and async evaluation, contextvars transaction context, in-memory provider tests."
     },
     {
-      "name": "openfeature-dart",
-      "source": "./skills/openfeature-dart",
-      "description": "OpenFeature in Dart and Flutter: server SDK and client SDK, required defaults, zone-based transaction context, in-memory provider."
+      "name": "openfeature-ruby",
+      "source": "./skills/openfeature-ruby",
+      "description": "OpenFeature in Ruby: registration, keyword-argument evaluation, thread-local transaction context, hooks, in-memory provider testing."
+    },
+    {
+      "name": "openfeature-swift",
+      "source": "./skills/openfeature-swift",
+      "description": "OpenFeature in Swift for iOS and macOS: registration and readiness, global context, Combine events in SwiftUI, InMemoryProvider tests."
     }
   ]
 }

@@ -76,17 +76,18 @@ Enforced in review:
   `bin/check-skill-inventory.py` checks the required fields.
 - Expectations are objectively checkable statements. At least one per eval targets something
   the baseline gets wrong; an eval every arm passes measures nothing.
-- Run evals on a frontier model and a small model. In September 2026 the frontier baseline
-  passed most cases, while on Haiku (13 cases, 3 reps per arm) the skills raised the pass rate
-  from 31% to 77% at roughly twice the tokens per run.
-- Small models rarely open references. In the September 2026 runs Haiku read a reference in
-  about 1 of 10 with-skill sessions, even with an explicit instruction. `SKILL.md` therefore
+- Run evals on a frontier model and a small model. In November 2026 (10 skills, 50 cases, 3 reps
+  per arm) the skills raised the pass rate from 65% to 98% on Sonnet and from 50% to 96% on Haiku,
+  at roughly twice the tokens per run.
+- Agents rarely open references. In the November 2026 runs Haiku read a reference in 3 of 150
+  with-skill sessions and Sonnet in 4, even with an explicit instruction. `SKILL.md` therefore
   carries the fix for each top failure mode inline, and references hold depth. Do not move a
   behavior-changing rule into a reference only.
 - Measure triggering with `bin/run-evals.py`, which installs real skills and reports which ones
-  fired (32 of 39 sessions on Haiku in September 2026). The skill-creator description optimizer
-  registers the skill as a slash command and scored every description variant at under 25%
-  recall, including ones that trigger reliably as skills, so its scores do not transfer here.
+  fired (144 of 150 sessions on Haiku and 130 of 150 on Sonnet in November 2026). The
+  skill-creator description optimizer registers the skill as a slash command and scored every
+  description variant at under 25% recall, including ones that trigger reliably as skills, so its
+  scores do not transfer here.
 - Keep expectations atomic. One that bundles two requirements fails when either is missing and
   hides which one. Do not test whether a term was mentioned; test what the answer does.
 - Eval prompts name OpenFeature or show an import. A prompt that omits both tests nothing.
