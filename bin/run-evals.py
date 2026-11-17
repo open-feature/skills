@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,6 +37,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS_RULE = "WebFetch(domain:openfeature.dev)"
 LOGIN_RETRIES = 3
+# Sessions that start in the same instant can fail their credential check, so launches are spaced
+# out. The number of sessions running at once matters much less.
+START_GAP_S = 0.5
+_start_lock = threading.Lock()
+_last_start = 0.0
+
+
+def wait_for_start_slot() -> None:
+    global _last_start
+    with _start_lock:
+        delay = _last_start + START_GAP_S - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _last_start = time.monotonic()
 PROMPT_SUFFIX = (
     "\n\nThere is no existing code in this directory. Answer inline, including any code. "
     "Do not create or edit files."
@@ -72,6 +87,7 @@ def claude(prompt: str, model: str, cwd: Path, tools: str | None,
     # Under parallel load a session can fail its credential check at startup and exit before
     # making any request. Retry those so they are not graded as zero.
     for attempt in range(LOGIN_RETRIES + 1):
+        wait_for_start_slot()
         out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
                              stdin=subprocess.DEVNULL, timeout=600)
         events = []
@@ -117,6 +133,7 @@ def run_opencode(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
         # opencode takes its project directory from PWD, not the process cwd.
         env = dict(os.environ, PWD=str(cwd), XDG_CONFIG_HOME=config_home, OPENCODE_DISABLE_CLAUDE_CODE="1")
         start = time.time()
+        wait_for_start_slot()
         try:
             out = subprocess.run(["opencode", "run", "--standalone", "--format", "json", "-m", model, prompt],
                                  cwd=cwd, env=env, capture_output=True, text=True,
@@ -239,6 +256,7 @@ def summarize(runs: list[dict], path: Path, header: str) -> None:
 
 
 def main() -> int:
+    global START_GAP_S
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skill", action="append", help="skill to evaluate (default: all)")
     ap.add_argument("--agent", choices=sorted(AGENTS), default="claude",
@@ -246,11 +264,14 @@ def main() -> int:
     ap.add_argument("--model", default="haiku", help="model ID; provider/model for opencode")
     ap.add_argument("--grader-model", default="sonnet")
     ap.add_argument("--reps", type=int, default=3)
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=16, help="evals run at once")
+    ap.add_argument("--start-gap", type=float, default=START_GAP_S,
+                    help="minimum seconds between session launches")
     ap.add_argument("--baseline-ref", help="git ref whose skills form a third arm")
     ap.add_argument("--allow-docs", action="store_true",
                     help="let every arm fetch openfeature.dev (the grader stays offline)")
     args = ap.parse_args()
+    START_GAP_S = args.start_gap
 
     for cli in {"claude", args.agent}:
         if shutil.which(cli) is None:
