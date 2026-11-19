@@ -92,9 +92,9 @@ gets an empty config directory, so global rules, skills, and MCP servers stay ou
 uses Claude.
 
 `--agent copilot` runs the arms through the [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli),
-and `--grader-agent copilot` grades with it too, so no Anthropic login is needed. Maintainers can
-run the same evals in CI: adding the `run-evals` label to a pull request starts
-`.github/workflows/evals.yml` once a reviewer of the `evals` environment approves it. It runs the
+and `--grader-agent copilot` grades with it too, so no Anthropic login is needed. CI runs the
+same evals through `.github/workflows/evals.yml` on every pull request that changes `skills/`.
+Pull requests from forks wait for a maintainer to approve the run. It runs the
 changed skills' evals on Claude Haiku and Sonnet and GPT-6 Luna and GPT-6.1 Terra, billed to the organization's Copilot, and
 posts the results table from the PR template as a comment. The check fails when the proposed
 skills' pass rate on any model falls more than 5 points below `main`.

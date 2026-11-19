@@ -1,18 +1,19 @@
 name: Evals
 
-# Runs bin/run-evals.py on GitHub Copilot, billed to the organization through the built-in token.
-# A maintainer starts a run by adding the run-evals label to a pull request, and the evals
-# environment's required reviewers approve it before any request is made. Create that environment
-# with required reviewers first: a job naming an environment that does not exist creates it
-# unprotected. To run again, remove and re-add the label.
+# Runs bin/run-evals.py on GitHub Copilot, billed to the organization through the built-in token,
+# for every pull request that changes skills/. Pull requests from branches in this repository run
+# straight away. Pull requests from forks use the evals environment, so they wait until one of its
+# required reviewers approves the run. Create that environment with required reviewers first: a
+# job naming an environment that does not exist creates it unprotected.
 #
 # pull_request_target runs this file and the harness from the base branch. Only skills/ comes from
-# the pull request, at the commit that was labeled, and it is read as data: agents get read-only
-# tools, no shell, and no files outside their project.
+# the pull request, at the commit that triggered the run, and it is read as data: agents get
+# read-only tools, no shell, and no files outside their project.
 
 on:
   pull_request_target:
-    types: [labeled]
+    types: [opened, synchronize, reopened]
+    paths: ["skills/**"]
   workflow_dispatch:
     inputs:
       skills:
@@ -21,16 +22,20 @@ on:
 
 permissions: {}
 
+# A new push replaces the run for the previous commit, including one waiting for approval.
 concurrency:
   group: evals-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   evals:
     name: Evals (${{ matrix.model }})
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-evals'
     runs-on: ubuntu-latest
-    environment: evals
+    # Fork pull requests need a maintainer's approval; branches in this repository do not.
+    environment: >-
+      ${{ github.event_name == 'pull_request_target'
+          && github.event.pull_request.head.repo.full_name != github.repository
+          && 'evals' || 'evals-internal' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -57,11 +62,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
         run: |
-          # Use the commit that was labeled, not whatever was pushed after it.
+          # Use the commit that triggered this run, which is the one a reviewer approved. A newer
+          # push starts its own run.
           git fetch --no-tags "https://github.com/$REPO" "pull/$PR/head"
           if [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
-            echo "::error::The pull request changed after it was labeled; re-add the label."
-            exit 1
+            echo "The pull request has a newer commit; its own run reports results." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           rm -rf skills
           git checkout "$HEAD_SHA" -- skills
