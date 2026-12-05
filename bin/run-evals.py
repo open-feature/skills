@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run skill evals with and without the skills installed, then grade the answers.
 
-Each run is a fresh headless `claude -p` session (or `opencode run` with --agent opencode) in an
-empty temporary project, so the baseline cannot see this repository. The with-skill arm gets every skill under skills/
-copied into the project's .claude/skills/ and must trigger them on its own, which also
-tests the descriptions. Web access is disabled in every arm to keep runs comparable;
+Each run is a fresh headless `claude -p` session (or `opencode run` or `copilot -p` with --agent)
+in an empty temporary project, so the baseline cannot see this repository. The with-skill arm gets
+every skill under skills/ copied into the project's skills directory and must trigger them on its
+own, which also tests the descriptions. Web access is disabled in every arm to keep runs comparable;
 --allow-docs lets every arm, but not the grader, fetch pages from openfeature.dev only.
 
 Usage:
@@ -13,10 +13,12 @@ Usage:
   bin/run-evals.py --baseline-ref origin/main             # adds a third arm from a git ref
   bin/run-evals.py --model haiku --allow-docs             # every arm may fetch openfeature.dev
   bin/run-evals.py --agent opencode --model github-copilot/gpt-6-luna
+  bin/run-evals.py --agent copilot --grader-agent copilot --model gpt-6-luna
 
 opencode runs use --standalone with an empty config directory and Claude Code compatibility
 off, so global rules, skills, and MCP servers stay out; the login under ~/.local/share is kept.
-Grading always uses Claude.
+Copilot runs get an empty COPILOT_HOME and authenticate with COPILOT_GITHUB_TOKEN, GH_TOKEN, or
+GITHUB_TOKEN, falling back to `gh auth token`. Grading uses Claude unless --grader-agent copilot.
 
 Results land in local/skill-evals/<timestamp>-<model>[-docs]/ (gitignored): one directory per
 eval, arm, and repetition with answer.md, run.json, and grading.json, plus summary.md.
@@ -175,7 +177,92 @@ def run_opencode(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
     }
 
 
-AGENTS = {"claude": (run_claude, ".claude"), "opencode": (run_opencode, ".opencode")}
+def copilot(prompt: str, model: str, cwd: Path, tools: list[str], allow_docs: bool = False) -> list[dict]:
+    # Only the listed tools exist for the model, and only they run without approval. File
+    # access is limited to the project (not the rest of the temp directory, which holds the
+    # other runs), and URLs outside --allow-url are refused headless.
+    if allow_docs:
+        tools = [*tools, "web_fetch"]
+    cmd = ["copilot", "-p", prompt, "--model", model, "--output-format", "json", "--no-ask-user",
+           "--no-custom-instructions", "--disable-builtin-mcps", "--no-auto-update", "--no-remote",
+           "--disallow-temp-dir", f"--available-tools={','.join(tools)}", *[f"--allow-tool={t}" for t in tools]]
+    if allow_docs:
+        cmd.append("--allow-url=https://openfeature.dev")
+    env = dict(os.environ)
+    if not any(env.get(k) for k in ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")):
+        # An empty COPILOT_HOME drops the stored login, so pass the gh CLI's token instead.
+        gh = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True)
+        env["COPILOT_GITHUB_TOKEN"] = gh.stdout.strip()
+    with tempfile.TemporaryDirectory() as home:
+        # An empty COPILOT_HOME keeps the user's config, skills, and MCP servers out.
+        env["COPILOT_HOME"] = home
+        # The JSON stream reports no input tokens; the OpenTelemetry spans do.
+        otel = Path(home) / "otel.jsonl"
+        env["COPILOT_OTEL_FILE_EXPORTER_PATH"] = str(otel)
+        wait_for_start_slot()
+        try:
+            out = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL, timeout=600).stdout
+        except subprocess.TimeoutExpired:
+            out = ""
+        spans = otel.read_text().splitlines() if otel.exists() else []
+    events = []
+    for line in out.splitlines() + spans:
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    return events
+
+
+def copilot_answer(events: list[dict]) -> str:
+    # The answer is the last top-level message, like Claude's result; earlier ones hold narration.
+    messages = [e["data"] for e in events if e.get("type") == "assistant.message"
+                and not e["data"].get("parentToolCallId") and e["data"].get("content")]
+    return messages[-1]["content"].strip() if messages else ""
+
+
+def run_copilot(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
+    start = time.time()
+    events = copilot(prompt, model, cwd, ["view", "glob", "rg", "skill"], allow_docs)
+    duration = time.time() - start
+    data = lambda kind: [e.get("data", {}) for e in events if e.get("type") == kind]
+    # Count only calls that succeeded, matched to their start event for the arguments.
+    done = {d.get("toolCallId") for d in data("tool.execution_complete") if d.get("success")}
+    tools = [(d.get("toolName", ""), d.get("arguments") or {}) for d in data("tool.execution_start")
+             if d.get("toolCallId") in done]
+    usage = [e.get("attributes", {}) for e in events
+             if e.get("attributes", {}).get("gen_ai.operation.name") == "invoke_agent"]
+    errors = [d.get("message", "") for d in data("session.error")]
+    answer = copilot_answer(events)
+    return {
+        "answer": answer,
+        "error": bool(errors) or not answer,
+        "error_message": "; ".join(errors) or ("" if answer else "no response"),
+        # The JSON stream has no skill.invoked event; the skill tool's argument names the skill.
+        "skills": {i.get("skill", "") for n, i in tools if n == "skill"},
+        "reads": {i.get("path", "") for n, i in tools if n == "view"},
+        "fetches": {i.get("url", "") for n, i in tools if n == "web_fetch"},
+        # Input tokens include cache reads, as in OpenAI usage.
+        "tokens": sum(u.get("gen_ai.usage.input_tokens", 0) + u.get("gen_ai.usage.output_tokens", 0)
+                      for u in usage),
+        "output_tokens": sum(u.get("gen_ai.usage.output_tokens", 0) for u in usage),
+        "cost_usd": 0,
+        "duration_s": round(duration, 1),
+    }
+
+
+AGENTS = {"claude": (run_claude, ".claude"), "opencode": (run_opencode, ".opencode"),
+          "copilot": (run_copilot, ".github")}
+GRADER_DEFAULTS = {"claude": "sonnet", "copilot": "claude-sonnet-5.5"}
+
+
+def grade(prompt: str, agent: str, model: str) -> str:
+    with tempfile.TemporaryDirectory() as tmp:
+        if agent == "copilot":
+            return copilot_answer(copilot(prompt, model, Path(tmp), ["view"]))
+        events = claude(prompt, model, Path(tmp), None)
+    return next((e.get("result", "") for e in events if e.get("type") == "result"), "")
 
 
 def install_skills(project: Path, source: Path, agent: str) -> None:
@@ -183,6 +270,9 @@ def install_skills(project: Path, source: Path, agent: str) -> None:
     dest.mkdir(parents=True)
     for skill in (source / "skills").iterdir():
         if (skill / "SKILL.md").exists():
+            # copytree follows symlinks, which would copy files from outside the repository.
+            if any(p.is_symlink() for p in skill.rglob("*")):
+                raise SystemExit(f"{skill} contains a symlink")
             shutil.copytree(skill, dest / skill.name, ignore=shutil.ignore_patterns("evals"))
 
 
@@ -209,12 +299,10 @@ def run_one(job: dict) -> dict:
     if run["error"] or not answer:
         run["passed"], run["total"] = 0, len(job["expectations"])
     else:
-        with tempfile.TemporaryDirectory() as tmp:
-            g_events = claude(GRADER_PROMPT.format(
-                prompt=job["prompt"], answer=answer,
-                expectations="\n".join(f"{i}. {e}" for i, e in enumerate(job["expectations"], 1))),
-                job["grader_model"], Path(tmp), None)
-        text = next((e.get("result", "") for e in g_events if e.get("type") == "result"), "")
+        text = grade(GRADER_PROMPT.format(
+            prompt=job["prompt"], answer=answer,
+            expectations="\n".join(f"{i}. {e}" for i, e in enumerate(job["expectations"], 1))),
+            job["grader_agent"], job["grader_model"])
         try:
             grades = json.loads(text[text.index("["): text.rindex("]") + 1])
         except ValueError:
@@ -260,9 +348,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skill", action="append", help="skill to evaluate (default: all)")
     ap.add_argument("--agent", choices=sorted(AGENTS), default="claude",
-                    help="CLI that answers the evals; grading always uses claude")
+                    help="CLI that answers the evals")
     ap.add_argument("--model", default="haiku", help="model ID; provider/model for opencode")
-    ap.add_argument("--grader-model", default="sonnet")
+    ap.add_argument("--grader-agent", choices=sorted(GRADER_DEFAULTS), default="claude",
+                    help="CLI that grades the answers")
+    ap.add_argument("--grader-model", help="default: sonnet for claude, claude-sonnet-5.5 for copilot")
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--workers", type=int, default=16, help="evals run at once")
     ap.add_argument("--start-gap", type=float, default=START_GAP_S,
@@ -272,24 +362,27 @@ def main() -> int:
                     help="let every arm fetch openfeature.dev (the grader stays offline)")
     args = ap.parse_args()
     START_GAP_S = args.start_gap
+    args.grader_model = args.grader_model or GRADER_DEFAULTS[args.grader_agent]
 
-    for cli in {"claude", args.agent}:
+    for cli in {args.grader_agent, args.agent}:
         if shutil.which(cli) is None:
             print(f"{cli} CLI not found", file=sys.stderr)
             return 1
 
-    with tempfile.TemporaryDirectory() as tmp:
-        check = claude("Reply with the single word ok", args.grader_model, Path(tmp), None)
-    probe = next((e for e in check if e.get("type") == "result"), {"is_error": True, "result": "no response"})
-    if probe.get("is_error"):
-        print(f"claude CLI preflight failed: {probe.get('result')}\nRun `claude` and `/login`, then retry.",
-              file=sys.stderr)
-        return 1
-    if args.agent != "claude":
+    if args.grader_agent == "claude":
         with tempfile.TemporaryDirectory() as tmp:
-            res = AGENTS[args.agent][0]("Reply with the single word ok", args.model, Path(tmp), False)
+            check = claude("Reply with the single word ok", args.grader_model, Path(tmp), None)
+        probe = next((e for e in check if e.get("type") == "result"), {"is_error": True, "result": "no response"})
+        if probe.get("is_error"):
+            print(f"claude CLI preflight failed: {probe.get('result')}\nRun `claude` and `/login`, then retry.",
+                  file=sys.stderr)
+            return 1
+    probes = {(args.agent, args.model), (args.grader_agent, args.grader_model)}
+    for agent, model in sorted(p for p in probes if p[0] != "claude"):
+        with tempfile.TemporaryDirectory() as tmp:
+            res = AGENTS[agent][0]("Reply with the single word ok", model, Path(tmp), False)
         if res["error"] or not res["answer"]:
-            print(f"{args.agent} preflight failed for {args.model}: {res.get('error_message')}", file=sys.stderr)
+            print(f"{agent} preflight failed for {model}: {res.get('error_message')}", file=sys.stderr)
             return 1
 
     arms = {"without_skill": None, "with_skill": ROOT}
@@ -314,7 +407,8 @@ def main() -> int:
                 for rep in range(1, args.reps + 1):
                     jobs.append({"eval_name": name, "arm": arm, "rep": rep, "prompt": ev["prompt"],
                                  "expectations": ev["expectations"], "skills_source": source,
-                                 "model": args.model, "grader_model": args.grader_model, "allow_docs": args.allow_docs,
+                                 "model": args.model, "grader_agent": args.grader_agent, "grader_model": args.grader_model,
+                                 "allow_docs": args.allow_docs,
                                  "agent": args.agent,
                                  "out_dir": out_root / name / arm / f"rep{rep}"})
 
@@ -322,8 +416,14 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         runs = list(pool.map(run_one, jobs))
     summarize(runs, out_root / "summary.md",
-              f"# Eval results: {args.model} ({args.agent}), {args.reps} reps, graded by {args.grader_model}, "
+              f"# Eval results: {args.model} ({args.agent}), {args.reps} reps, "
+              f"graded by {args.grader_model} ({args.grader_agent}), "
               f"web {'openfeature.dev only' if args.allow_docs else 'off'}, {time.strftime('%Y-%m-%d')}")
+    # bin/eval-report.py reads this to build the PR template's results table.
+    (out_root / "results.json").write_text(json.dumps({
+        "model": args.model, "agent": args.agent, "grader_model": args.grader_model,
+        "grader_agent": args.grader_agent, "reps": args.reps, "allow_docs": args.allow_docs,
+        "date": time.strftime("%Y-%m-%d"), "runs": runs}, indent=2))
     if ref_dir:
         shutil.rmtree(ref_dir, ignore_errors=True)
     return 0

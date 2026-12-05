@@ -91,6 +91,14 @@ Claude, with `--model <provider>/<model>` (for example `github-copilot/gpt-6-lun
 gets an empty config directory, so global rules, skills, and MCP servers stay out. Grading still
 uses Claude.
 
+`--agent copilot` runs the arms through the [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli),
+and `--grader-agent copilot` grades with it too, so no Anthropic login is needed. CI runs the
+same evals through `.github/workflows/evals.yml` on every pull request that changes `skills/`.
+Pull requests from forks wait for a maintainer to approve the run. It runs the
+changed skills' evals on Claude Haiku and Sonnet and GPT-6 Luna and GPT-6.1 Terra, billed to the organization's Copilot, and
+posts the results table from the PR template as a comment. The check fails when the proposed
+skills' pass rate on any model falls more than 5 points below `main`.
+
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;
 hold the same conditions across arms.
 
