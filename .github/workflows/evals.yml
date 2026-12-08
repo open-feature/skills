@@ -1,0 +1,175 @@
+name: Evals
+
+# Runs bin/run-evals.py on GitHub Copilot, billed to the organization through the built-in token,
+# for every pull request that changes skills/. Pull requests from branches in this repository run
+# straight away. Pull requests from forks use the evals environment, so they wait until one of its
+# required reviewers approves the run. Create that environment with required reviewers first: a
+# job naming an environment that does not exist creates it unprotected.
+#
+# pull_request_target runs this file and the harness from the base branch. Only skills/ comes from
+# the pull request, at the commit that triggered the run, and it is read as data: agents get
+# read-only tools, no shell, and no files outside their project.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ["skills/**"]
+  workflow_dispatch:
+    inputs:
+      skills:
+        description: Space-separated skill names (default all)
+        required: false
+
+permissions: {}
+
+# A new push replaces the run for the previous commit, including one waiting for approval.
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: Evals (${{ matrix.model }})
+    runs-on: ubuntu-latest
+    # Fork pull requests need a maintainer's approval; branches in this repository do not.
+    environment: >-
+      ${{ github.event_name == 'pull_request_target'
+          && github.event.pull_request.head.repo.full_name != github.repository
+          && 'evals' || 'evals-internal' }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: read
+      copilot-requests: write
+    strategy:
+      fail-fast: false
+      # One model at a time keeps usage predictable. Cover small and frontier Claude models plus
+      # the latest small OpenAI models.
+      max-parallel: 1
+      matrix:
+        model: [claude-haiku-5.5, claude-sonnet-5.5, gpt-6-luna, gpt-6.1-terra]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Take skills from the pull request
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Use the commit that triggered this run, which is the one a reviewer approved. A newer
+          # push starts its own run.
+          git fetch --no-tags "https://github.com/$REPO" "pull/$PR/head"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "The pull request has a newer commit; its own run reports results." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          rm -rf skills
+          git checkout "$HEAD_SHA" -- skills
+          git reset -q
+          # A symlink would copy files from outside the checkout, such as /proc/self/environ.
+          if [ -n "$(find skills ! -type f ! -type d)" ]; then
+            echo "::error::skills/ may only contain regular files and directories."
+            exit 1
+          fi
+          changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' \
+            | sed -n 's|^skills/\([a-z0-9-]*\)/.*|\1|p' | sort -u)
+          args=""
+          for s in $changed; do [ -f "skills/$s/evals/evals.json" ] && args="$args --skill $s"; done
+          echo "SKILL_ARGS=$args" >> "$GITHUB_ENV"
+          echo "BASELINE_REF=HEAD" >> "$GITHUB_ENV"
+          if [ -n "$args" ]; then
+            echo "RUN=true" >> "$GITHUB_ENV"
+          else
+            echo "No changed skill has evals; nothing to run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Select skills
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SKILLS: ${{ inputs.skills }}
+        run: |
+          args=""
+          for s in $SKILLS; do
+            case "$s" in *[!a-z0-9-]*) echo "::error::Invalid skill name: $s"; exit 1 ;; esac
+            args="$args --skill $s"
+          done
+          echo "SKILL_ARGS=$args" >> "$GITHUB_ENV"
+          echo "BASELINE_REF=origin/main" >> "$GITHUB_ENV"
+          echo "RUN=true" >> "$GITHUB_ENV"
+
+      - name: Install Copilot CLI
+        if: env.RUN == 'true'
+        run: npm install -g @github/copilot@1.0.108
+
+      - name: Run evals
+        if: env.RUN == 'true'
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+          MODEL: ${{ matrix.model }}
+        run: |
+          # SKILL_ARGS is a list of flags built above from directory names.
+          # shellcheck disable=SC2086
+          ./bin/run-evals.py --agent copilot --grader-agent copilot --model "$MODEL" --reps 3 \
+            --workers 4 --baseline-ref "$BASELINE_REF" $SKILL_ARGS
+          cat local/skill-evals/*/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.RUN == 'true'
+        with:
+          name: evals-${{ matrix.model }}
+          path: local/skill-evals/
+          if-no-files-found: ignore
+
+  # Posts the results table in the PR template's format. This job never runs agent code; it only
+  # reads the result files, so it is the only one with write access to the pull request.
+  report:
+    name: Eval results
+    needs: evals
+    if: always() && github.event_name == 'pull_request_target' && needs.evals.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: evals-*
+          path: results
+          merge-multiple: true
+
+      - name: Post or update the results comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAX_DROP: 5
+        run: |
+          [ -d results ] || exit 0
+          # Fails the job, after posting, when a model's pass rate drops more than MAX_DROP points
+          # below main. Three reps per arm still vary by a few points, hence the margin.
+          status=0
+          ./bin/eval-report.py --max-drop "$MAX_DROP" results > comment.md || status=$?
+          [ "$status" -le 2 ] && [ -s comment.md ] || exit 0
+          printf '\n[Workflow run and transcripts](%s)\n' "$RUN_URL" >> comment.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- run-evals -->"))) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file comment.md
+          fi
+          if [ "$status" -eq 2 ]; then
+            echo "::error::The proposed skills score more than $MAX_DROP points below main."
+            exit 1
+          fi
