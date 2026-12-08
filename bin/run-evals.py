@@ -184,7 +184,7 @@ def copilot(prompt: str, model: str, cwd: Path, tools: list[str], allow_docs: bo
     if allow_docs:
         tools = [*tools, "web_fetch"]
     cmd = ["copilot", "-p", prompt, "--model", model, "--output-format", "json", "--no-ask-user",
-           "--no-custom-instructions", "--disable-builtin-mcps", "--no-auto-update", "--no-remote",
+           "--no-custom-instructions", "--disable-builtin-mcps", "--no-auto-update",
            "--disallow-temp-dir", f"--available-tools={','.join(tools)}", *[f"--allow-tool={t}" for t in tools]]
     if allow_docs:
         cmd.append("--allow-url=https://openfeature.dev")
