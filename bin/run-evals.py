@@ -200,13 +200,18 @@ def copilot(prompt: str, model: str, cwd: Path, tools: list[str], allow_docs: bo
         otel = Path(home) / "otel.jsonl"
         env["COPILOT_OTEL_FILE_EXPORTER_PATH"] = str(otel)
         wait_for_start_slot()
+        failure = None
         try:
-            out = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
-                                 stdin=subprocess.DEVNULL, timeout=600).stdout
+            proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=600)
+            out = proc.stdout
+            if proc.returncode:
+                # Startup failures such as a rejected token go to stderr, not the JSON stream.
+                failure = f"copilot exited {proc.returncode}: {proc.stderr.strip()[-500:] or 'no stderr'}"
         except subprocess.TimeoutExpired:
-            out = ""
+            out, failure = "", "copilot timed out"
         spans = otel.read_text().splitlines() if otel.exists() else []
-    events = []
+    events = [{"type": "process.error", "data": {"message": failure}}] if failure else []
     for line in out.splitlines() + spans:
         try:
             events.append(json.loads(line))
@@ -233,7 +238,7 @@ def run_copilot(prompt: str, model: str, cwd: Path, allow_docs: bool) -> dict:
              if d.get("toolCallId") in done]
     usage = [e.get("attributes", {}) for e in events
              if e.get("attributes", {}).get("gen_ai.operation.name") == "invoke_agent"]
-    errors = [d.get("message", "") for d in data("session.error")]
+    errors = [d.get("message", "") for d in data("session.error") + data("process.error")]
     answer = copilot_answer(events)
     return {
         "answer": answer,

@@ -110,7 +110,8 @@ jobs:
       - name: Run evals
         if: env.RUN == 'true'
         env:
-          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+          # The variable GitHub's docs use for the Actions token with copilot-requests: write.
+          GITHUB_TOKEN: ${{ github.token }}
           MODEL: ${{ matrix.model }}
         run: |
           # SKILL_ARGS is a list of flags built above from directory names.
