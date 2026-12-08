@@ -14,6 +14,11 @@
       "description": "OpenFeature core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing."
     },
     {
+      "name": "openfeature-cli",
+      "source": "./skills/openfeature-cli",
+      "description": "The OpenFeature CLI: flags.json manifest, generated typed accessors per language, .openfeature.yaml config, pull and push, CI drift checks."
+    },
+    {
       "name": "openfeature-dart",
       "source": "./skills/openfeature-dart",
       "description": "OpenFeature in Dart and Flutter: server SDK and client SDK, required defaults, zone-based transaction context, in-memory provider."
