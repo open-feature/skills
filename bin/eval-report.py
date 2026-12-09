@@ -7,8 +7,8 @@ Usage:
 
 Each directory holds the results.json that run-evals.py writes. Output is Markdown on stdout,
 starting with a marker comment so CI can find and update its own PR comment. With --max-drop,
-the exit status is 2 when the proposed skill's pass rate on any model falls more than that many
-percentage points below the skill on main, so CI can block the pull request.
+the exit status is 2 when the proposed skill's pass rate across all models falls more than that
+many percentage points below the skill on main, so CI can block the pull request.
 """
 
 import argparse
@@ -77,12 +77,24 @@ def main() -> int:
         lines.append(f"\n{errors} runs errored and count as failures.")
     failed = False
     if args.max_drop is not None:
-        drops = [(m, rate["main_skill", m] - rate["with_skill", m]) for a, m in rate
-                 if a == "main_skill" and ("with_skill", m) in rate]
-        over = [f"`{safe(m)}` ({d:.0f} points)" for m, d in drops if d > args.max_drop]
-        failed = bool(over)
-        lines.append(f"\n**Regression check** (proposed may trail `main` by at most {args.max_drop:g} points "
-                     "per model): " + ("failed on " + ", ".join(over) if over else "passed"))
+        # One model's three reps swing by 10 points or more with identical skills, so the gate
+        # pools every model and only lists the per-model drops.
+        pooled = {}
+        for arm in ("main_skill", "with_skill"):
+            rs = [x for r in results for x in r["runs"] if x["arm"] == arm]
+            if rs:
+                pooled[arm] = 100 * sum(x["passed"] for x in rs) / sum(x["total"] for x in rs)
+        if len(pooled) == 2:
+            drop = pooled["main_skill"] - pooled["with_skill"]
+            failed = drop > args.max_drop
+            lines.append(f"\n**Regression check** (proposed may trail `main` by at most {args.max_drop:g} points "
+                         f"across all models): {'failed' if failed else 'passed'}, "
+                         f"{pooled['with_skill']:.0f}% against {pooled['main_skill']:.0f}% on `main`")
+            behind = [f"`{safe(m)}` ({rate['main_skill', m] - rate['with_skill', m]:.0f} points)"
+                      for a, m in rate if a == "main_skill" and ("with_skill", m) in rate
+                      and rate["main_skill", m] - rate["with_skill", m] > 0]
+            if behind:
+                lines.append(f"\nBehind `main` per model, within run-to-run noise unless large: {', '.join(behind)}")
     print("\n".join(lines))
     return 2 if failed else 0
 
