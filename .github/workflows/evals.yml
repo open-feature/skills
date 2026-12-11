@@ -156,8 +156,9 @@ jobs:
           MAX_DROP: 5
         run: |
           [ -d results ] || exit 0
-          # Fails the job, after posting, when a model's pass rate drops more than MAX_DROP points
-          # below main. Three reps per arm still vary by a few points, hence the margin.
+          # Fails the job, after posting, when the pass rate across all models drops more than
+          # MAX_DROP points below main. A test run with identical skills in both arms differed by
+          # up to 11 points on one model and 4 pooled, hence pooling.
           status=0
           ./bin/eval-report.py --max-drop "$MAX_DROP" results > comment.md || status=$?
           [ "$status" -le 2 ] && [ -s comment.md ] || exit 0

@@ -97,7 +97,7 @@ same evals through `.github/workflows/evals.yml` on every pull request that chan
 Pull requests from forks wait for a maintainer to approve the run. It runs the
 changed skills' evals on Claude Haiku and Sonnet and GPT-6 Luna and GPT-6.1 Terra, billed to the organization's Copilot, and
 posts the results table from the PR template as a comment. The check fails when the proposed
-skills' pass rate on any model falls more than 5 points below `main`.
+skills' pass rate across all models falls more than 5 points below `main`.
 
 Results, including `summary.md`, land under `local/skill-evals/`. Other harnesses are welcome;
 hold the same conditions across arms.
