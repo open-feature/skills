@@ -45,6 +45,7 @@ Then install the core skill and the SDK skill for the language in use:
 | Skill | Description |
 |---|---|
 | [`openfeature`](skills/openfeature/SKILL.md) | Core concepts and SDK-agnostic behavior: providers, context, evaluation, hooks, events, tracking, shutdown, client versus server SDKs, testing. |
+| [`openfeature-cli`](skills/openfeature-cli/SKILL.md) | OpenFeature CLI: flag manifest, generated accessors, pull and push, CI checks. |
 | [`openfeature-dart`](skills/openfeature-dart/SKILL.md) | Dart and Flutter: server SDK and client SDK. |
 | [`openfeature-dotnet`](skills/openfeature-dotnet/SKILL.md) | .NET SDK and OpenFeature.Hosting. |
 | [`openfeature-go`](skills/openfeature-go/SKILL.md) | Go SDK. |
