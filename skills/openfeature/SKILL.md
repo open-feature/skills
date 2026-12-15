@@ -115,6 +115,9 @@ answers: do not name or recommend specific vendors, and point to the
 
 For other languages, apply this skill and fetch the SDK page listed below.
 
+For the OpenFeature CLI (`flags.json` manifest, generated accessors, `openfeature generate`),
+load `openfeature-cli`.
+
 ## Sources of truth
 
 Fetch when writing code against an API that is version-sensitive or unfamiliar, and read only the

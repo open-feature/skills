@@ -9,7 +9,7 @@ point of use; see [`evaluation.md`](evaluation.md).
 1. Follow the convention the codebase already uses. Consistency outweighs either approach.
 2. When the project uses the OpenFeature CLI (a `flags.json` flag manifest and generated
    accessors), add the flag to the manifest, regenerate, and call the generated accessor. Do not
-   hand-write key strings next to generated code.
+   hand-write key strings next to generated code. The `openfeature-cli` skill covers the commands.
 3. In a greenfield codebase, or one with no convention yet, define each flag once as a
    lightweight typed accessor in a flags module, and call it at the point of use.
 4. An inline key and default at the call site is acceptable for a short-lived flag evaluated in
