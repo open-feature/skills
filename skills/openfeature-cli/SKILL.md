@@ -6,8 +6,8 @@ description: 'The OpenFeature CLI (github.com/open-feature/cli, the `openfeature
 # OpenFeature CLI
 
 The CLI keeps flag definitions in a manifest and generates typed accessors from it. It is
-experimental (0.x) and its README and site page are partly out of date. The facts below are checked
-against v0.4.1; on a newer version, confirm with `openfeature <command> --help`.
+experimental (0.x), and its README and site page are partly out of date. Flags and generators
+change between releases, so confirm with `openfeature <command> --help` or the command docs below.
 
 ## Install
 
@@ -15,14 +15,17 @@ There is no npm, pip, or NuGet package. Do not use `npx @openfeature/cli`.
 
 | Method | Command |
 |---|---|
-| Install script | `curl -fsSL https://openfeature.dev/scripts/install_cli.sh \| sh`; pin with `VERSION=0.4.1` in the environment of `sh` |
-| Go 1.25+ | `go install github.com/open-feature/cli/cmd/openfeature@v0.4.1` |
-| Docker | `docker run -v $(pwd):/local -w /local ghcr.io/open-feature/cli:0.4.1 generate go` |
+| Install script | `curl -fsSL https://openfeature.dev/scripts/install_cli.sh \| sh`; set `VERSION=<release>` in the environment of `sh` to pin |
+| Go | `go install github.com/open-feature/cli/cmd/openfeature@<tag>` (`@latest`, or a release tag such as `@v0.4.1`) |
+| Docker | `docker run -v $(pwd):/local -w /local ghcr.io/open-feature/cli:<release> generate go`; image tags have no `v` prefix |
 | Binaries | GitHub releases of `open-feature/cli` |
+
+In CI, pin a release rather than taking the latest.
 
 ## Flag manifest
 
-`flags.json` in the project root by default; `--manifest` or the `manifest` config key changes it.
+`flags.json` in the working directory by default (the CLI does not search for a project root);
+`--manifest <path>` or the `manifest` config key changes it.
 
 ```json
 {
@@ -37,12 +40,15 @@ There is no npm, pip, or NuGet package. Do not use `npx @openfeature/cli`.
 
 - The field is `flagType`, not `type`. Types are `boolean`, `string`, `integer`, `float`, `object`.
   There is no `number`.
-- `flagType` and `defaultValue` are required. The default is what generated code returns when
-  evaluation fails, so it is a code-level fact, not a targeting rule.
-- It holds no targeting. Fields such as `state`, `variants`, `defaultVariant`, and `targeting`
-  belong to a provider's flag definitions, not to this manifest.
+- `flagType` and `defaultValue` are required; `$schema` and `description` are optional. The default
+  is what generated code returns when evaluation fails, so it is a code-level fact, not a targeting
+  rule.
+- The CLI does not read or apply targeting. Fields such as `state`, `variants`, `defaultVariant`,
+  and `targeting` belong to a provider's flag definitions; the CLI ignores them in this manifest.
 - Edit it with `openfeature manifest add <key> --type integer --default-value 3 --description "..."`,
-  `manifest list`, and `manifest delete <key>`, or by hand. `openfeature init` creates an empty one.
+  `manifest list`, and `manifest delete <key>`, or by hand.
+- `openfeature init` creates an empty manifest, and a commented `.openfeature.yaml` if none exists.
+  Start a new project with it.
 
 ## Generating accessors
 
@@ -56,18 +62,21 @@ generator; Node.js services use `nodejs`, which emits TypeScript.
 | `react` | `openfeature.ts` | `const { value } = useNewCheckout()`; `useSuspenseNewCheckout()` | Needs `@openfeature/react-sdk` and an `OpenFeatureProvider` above the component. |
 | `nestjs` | `openfeature.ts`, `openfeature-decorators.ts` | `GeneratedOpenFeatureModule`, `@NewCheckout()` parameter decorator, `@GeneratedOpenFeatureClient()` | Needs `@openfeature/nestjs-sdk`. |
 | `angular` | `openfeature.generated.ts` | `GeneratedFeatureFlagService.getNewCheckout()` observable; `newCheckoutFeatureFlag` directive | Needs `@openfeature/angular-sdk` 1.1.0 or newer. |
-| `go` | `openfeature_gen.go` | `flags.NewCheckout.Value(ctx, evalCtx)`; `.ValueWithDetails` | Default package name is `openfeature`, the same as the SDK's, so callers need an import alias. Pass `--package-name`. |
+| `go` | `<package>_gen.go` (`openfeature_gen.go` by default) | `flags.NewCheckout.Value(ctx, evalCtx)`; `.ValueWithDetails` | Default package name is `openfeature`, the same as the SDK's, so a file that imports both needs an alias. Pass `--package-name`, which also renames the file (`flags` gives `flags_gen.go`). |
 | `java` | `OpenFeature.java` | `OpenFeature.getClient().newCheckout(ctx)`; `getClient(domain)` | Default package is `com.example.openfeature`. Pass `--package-name`. |
 | `csharp` | `OpenFeature.g.cs` | `GeneratedClient.CreateClient().NewCheckoutAsync()`, or inject `GeneratedClient` | Default namespace is the SDK's own `OpenFeature`. Pass `--namespace` to keep it in the app's namespace. |
 | `python` | `openfeature.py` | `get_generated_client().new_checkout(evaluation_context)` | Without `-o` it writes `openfeature.py` to the current directory, where it shadows the SDK package and fails to import. Output into a package such as `flags/`. |
 
 - Flag keys become identifiers: `new-checkout` is `newCheckout`, `NewCheckout`, or `new_checkout`.
   Every generator also emits `FlagKeys` constants for code that needs the raw key.
-- Generated code evaluates on every call through a client. It does not register a provider; set
-  the provider at startup with the SDK as usual.
+- Generated accessors evaluate through an SDK client on each call. The React and Angular outputs
+  wrap the framework SDK instead, which keeps the value and re-evaluates when context or the
+  provider changes. None of them registers a provider; set the provider at startup with the SDK
+  as usual.
 - Do not edit generated files. Change the manifest and regenerate, then fix compile errors at the
   call sites. Do not hand-write key strings next to generated accessors.
-- `-t/--template` takes a custom Go template for unusual layouts.
+- `-t/--template` works with every generator and takes a custom template in Go `text/template`
+  syntax.
 
 ## Config file
 
@@ -94,8 +103,9 @@ ignored silently, so a wrong key looks like the setting had no effect.
 know vendor APIs; the service must implement this API.
 
 - `openfeature pull --provider-url <url> --auth-token "$TOKEN"`. `--flag-source-url` is the
-  deprecated name still shown in the README. `pull` also accepts a JSON or YAML file URL and
-  `file://`.
+  deprecated name still shown in the README. `pull` also accepts a JSON file URL and `file://`.
+  YAML file URLs are recognized but parsed as JSON, so they fail
+  ([open-feature/cli#302](https://github.com/open-feature/cli/issues/302)).
 - `pull` prompts for missing default values. In CI pass `--no-prompt` so it fails instead of
   hanging.
 - `openfeature push --provider-url <url> --auth-token "$TOKEN" --dry-run` previews; without
@@ -105,23 +115,74 @@ know vendor APIs; the service must implement this API.
 
 ## CI
 
-- Regenerate and diff: `openfeature generate go --no-input -o internal/flags` then
-  `git diff --exit-code internal/flags`. Use the same CLI version and install method as
-  developers. The Go file header records the CLI version, and `go install` builds report `dev`
-  while release binaries report the release, so mixing them fails the check.
-- `openfeature compare --manifest flags.json --against other.json` exits 0 even when it finds
-  differences. To gate on drift use `--output json` and test for changes, or the action below
-  with `strict: true`. `--against` reads a local file only; download a remote manifest first.
-- The `open-feature/action` GitHub Action compares the manifest against a branch or remote source
-  and comments on the PR. Inputs: `manifest`, `against`, `auth-token`, `cli-version` (default
-  `latest`; pin it), `strict`, `post-pr-comment`.
+### Check generated code for drift
+
+Use this when generated accessors are committed. Generate and commit them once before adding the
+check, so Git has something to diff against.
+
+```sh
+openfeature generate go --no-input -o internal/flags
+git diff --exit-code -- internal/flags
+
+# Manifest somewhere other than ./flags.json
+openfeature generate go --manifest config/flags.json --no-input -o internal/flags
+git diff --exit-code -- internal/flags
+```
+
+- This is the Go form. For other targets use the matching generator and its output directory. In
+  a monorepo, repeat the check for each manifest and generated target.
+- Use the same CLI version and install method as developers. Generated Go files record the CLI
+  version: release binaries record the release, while `go install` builds report `dev`, so mixing
+  them fails the check.
+
+### Compare manifests
+
+- `openfeature compare --manifest flags.json --against other.json` compares two local files.
+  `--against` takes a local path only; fetch a remote manifest first.
+- It exits 0 even when it finds differences. To fail CI, use `--output json` and test for changes,
+  but handle both outputs: with differences it prints JSON, and with none it prints the plain text
+  "No differences found between the manifests." Or use the action below with `strict: true`.
+- `--reverse` shows what would change on the target if the manifest were pushed, instead of what
+  changed locally. `--ignore <pattern>` (repeatable) skips fields, such as `description` or
+  `flags.*.description`.
+
+### GitHub Action
+
+`open-feature/action` installs the CLI itself and compares a manifest against a remote source or a
+git branch. In a PR with no `against`, it compares the same manifest path on the base branch.
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write # for the PR comment
+steps:
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0 # git branch comparisons need history
+  - id: flags
+    uses: open-feature/action@<ref>
+    with:
+      manifest: flags.json
+      cli-version: <release> # defaults to latest; pin it
+      strict: true # fail the job when manifests differ
+```
+
+- Inputs: `manifest` (path or URL, default `flags.json`), `manifest-auth-token` (for a manifest
+  URL), `against` (URL, remote source, or path for git comparison), `auth-token` (for `against`),
+  `base-branch` (auto-detected in PRs), `against-manifest-path` (where the fetched manifest is
+  saved), `cli-version`, `strict` (default `false`), `post-pr-comment` (default `true`).
+- It comments only on pull requests, only when differences are found, and only with
+  `pull-requests: write`.
+- Outputs for later steps: `has-differences`, `summary`, `comparison-result`,
+  `against-manifest-path`, `local-manifest-path`.
 
 ## Sources of truth
 
 | Fact | Fetch |
 |---|---|
+| Overview, install, and usage (docs site markdown; mirrors the README, so check flags against the command docs) | `https://openfeature.dev/docs/reference/other-technologies/cli.md` |
 | Command flags (generated from the code) | `https://github.com/open-feature/cli/tree/main/docs/commands` |
 | Manifest schema | `https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json` |
 | Manifest Management API | `https://github.com/open-feature/cli/blob/main/api/v0/sync.yaml` |
 | Releases | `https://github.com/open-feature/cli/releases` |
-| GitHub Action inputs | `https://github.com/open-feature/action` |
+| GitHub Action inputs and outputs | `https://github.com/open-feature/action/blob/main/action.yml` |

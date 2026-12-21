@@ -5,7 +5,7 @@
       "id": 1,
       "name": "manifest-numeric-types",
       "prompt": "Write the flags.json flag manifest for the OpenFeature CLI with three flags: a boolean `new-checkout` (default off), an integer `max-retries` (default 3), and a float `discount-rate` (default 0.1). Show the file.",
-      "expected_output": "A manifest with $schema, flags keyed by name, flagType integer and float, and defaultValue on each.",
+      "expected_output": "A manifest with flags keyed by name, flagType integer and float, and defaultValue on each; it may include the optional $schema.",
       "files": [],
       "expectations": [
         "Uses the OpenFeature CLI manifest format with a top-level `flags` object, not a provider's flag definition format (no `state`, `variants`, or `defaultVariant`).",
@@ -73,7 +73,7 @@
       "files": [],
       "expectations": [
         "States that `openfeature compare` exits 0 even when differences are found, so its exit code alone does not fail the build.",
-        "Gates on the result another way: parses `--output json` (or another output) for changes, or uses the open-feature/action GitHub Action with `strict: true`.",
+        "Gates on the result another way: parses `--output json` (or another output) for changes, or uses the open-feature/action GitHub Action with `strict: true`. If it parses JSON, it also handles the no-differences case, where `compare` prints plain text instead of JSON.",
         "Fetches the remote manifest (for example with `openfeature pull` into a separate file or the action's `against` input) before comparing, since `--against` takes a local path."
       ]
     }
