@@ -104,8 +104,6 @@ know vendor APIs; the service must implement this API.
 
 - `openfeature pull --provider-url <url> --auth-token "$TOKEN"`. `--flag-source-url` is the
   deprecated name still shown in the README. `pull` also accepts a JSON file URL and `file://`.
-  YAML file URLs are recognized but parsed as JSON, so they fail
-  ([open-feature/cli#302](https://github.com/open-feature/cli/issues/302)).
 - `pull` prompts for missing default values. In CI pass `--no-prompt` so it fails instead of
   hanging.
 - `openfeature push --provider-url <url> --auth-token "$TOKEN" --dry-run` previews; without
